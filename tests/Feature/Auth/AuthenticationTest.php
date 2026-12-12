@@ -23,7 +23,7 @@ test('users can authenticate using username and password', function () {
     ]);
 
     $this->assertAuthenticatedAs($user);
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('profile.edit', absolute: false));
 });
 
 test('users can authenticate regardless of username input casing', function () {
@@ -37,7 +37,7 @@ test('users can authenticate regardless of username input casing', function () {
     ]);
 
     $this->assertAuthenticatedAs($user);
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('profile.edit', absolute: false));
 });
 
 test('users without an email address can authenticate and use the app', function () {
@@ -51,9 +51,8 @@ test('users without an email address can authenticate and use the app', function
     ]);
 
     $this->assertAuthenticatedAs($user);
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('profile.edit', absolute: false));
 
-    $this->get(route('dashboard'))->assertOk();
     $this->get(route('profile.edit'))->assertOk();
 });
 
@@ -112,7 +111,7 @@ test('users can logout', function () {
 
     $response = $this->post(route('logout'));
 
-    $response->assertRedirect(route('home'));
+    $response->assertRedirect('/');
 
     $this->assertGuest();
     expect(session()->getId())->not->toBe($sessionId);

@@ -1,7 +1,5 @@
 <?php
 
-test('returns a successful response', function () {
-    $response = $this->get(route('home'));
-
-    $response->assertOk();
+test('removed root welcome route returns 404', function () {
+    $this->get('/')->assertNotFound();
 });

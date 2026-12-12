@@ -16,10 +16,11 @@ test('application branding, locale, and timezone configuration resolve to Indone
 });
 
 test('root Inertia template renders Indonesian language, OSIS title, and default metadata', function () {
-    $response = $this->get(route('home'));
+    $response = $this->get(route('login'));
 
     $response->assertOk()
         ->assertSee('<html lang="id"', false)
+        ->assertDontSee('<html lang="id" class="dark"', false)
         ->assertSee('<title>OSIS SMP Baitul Quran Yogyakarta</title>', false)
         ->assertSee('name="description"', false)
         ->assertSee('content="Website resmi OSIS SMP Baitul Quran Yogyakarta."', false)
@@ -28,20 +29,20 @@ test('root Inertia template renders Indonesian language, OSIS title, and default
 });
 
 test('Inertia responses share the OSIS application name', function () {
-    $this->get(route('home'))
+    $this->get(route('login'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('welcome')
+            ->component('auth/login')
             ->where('name', 'OSIS SMP Baitul Quran Yogyakarta'),
         );
 
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->get(route('dashboard'))
+        ->get(route('profile.edit'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('dashboard')
+            ->component('settings/profile')
             ->where('name', 'OSIS SMP Baitul Quran Yogyakarta'),
         );
 });
