@@ -4,7 +4,7 @@ use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Validator;
 
 test('indonesian auth translations are available without changing global locale', function () {
-    expect(config('app.locale'))->toBe('en');
+    expect(config('app.locale'))->toBe('id');
 
     $originalLocale = App::getLocale();
 
