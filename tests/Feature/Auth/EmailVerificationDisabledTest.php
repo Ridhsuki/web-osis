@@ -20,8 +20,8 @@ test('the user model does not require email verification', function () {
     expect(User::factory()->make())->not->toBeInstanceOf(MustVerifyEmail::class);
 });
 
-test('users without a verified email address can access the dashboard', function () {
-    $user = User::factory()->unverified()->create();
+test('users without an email address can access the dashboard', function () {
+    $user = User::factory()->withoutEmail()->create();
 
     $this->actingAs($user)
         ->get(route('dashboard'))

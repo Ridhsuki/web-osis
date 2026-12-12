@@ -2,24 +2,59 @@
 
 use App\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
 
-    $response->assertOk();
+    $response->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('auth/login'));
 });
 
-test('users can authenticate using the login screen', function () {
-    $user = User::factory()->create();
+test('users can authenticate using username and password', function () {
+    $user = User::factory()->create([
+        'username' => 'osis.admin',
+    ]);
 
     $response = $this->post(route('login.store'), [
-        'email' => $user->email,
+        'username' => 'osis.admin',
         'password' => 'password',
     ]);
 
-    $this->assertAuthenticated();
+    $this->assertAuthenticatedAs($user);
     $response->assertRedirect(route('dashboard', absolute: false));
+});
+
+test('users can authenticate regardless of username input casing', function () {
+    $user = User::factory()->create([
+        'username' => 'osis.ketua',
+    ]);
+
+    $response = $this->post(route('login.store'), [
+        'username' => 'OSIS.Ketua',
+        'password' => 'password',
+    ]);
+
+    $this->assertAuthenticatedAs($user);
+    $response->assertRedirect(route('dashboard', absolute: false));
+});
+
+test('users without an email address can authenticate and use the app', function () {
+    $user = User::factory()->withoutEmail()->create([
+        'username' => 'admin.tanpa.email',
+    ]);
+
+    $response = $this->post(route('login.store'), [
+        'username' => 'admin.tanpa.email',
+        'password' => 'password',
+    ]);
+
+    $this->assertAuthenticatedAs($user);
+    $response->assertRedirect(route('dashboard', absolute: false));
+
+    $this->get(route('dashboard'))->assertOk();
+    $this->get(route('profile.edit'))->assertOk();
 });
 
 test('users with two factor enabled are redirected to two factor challenge', function () {
@@ -33,7 +68,7 @@ test('users with two factor enabled are redirected to two factor challenge', fun
     $user = User::factory()->withTwoFactor()->create();
 
     $response = $this->post(route('login'), [
-        'email' => $user->email,
+        'username' => $user->username,
         'password' => 'password',
     ]);
 
@@ -42,14 +77,29 @@ test('users with two factor enabled are redirected to two factor challenge', fun
     $this->assertGuest();
 });
 
+test('users can not authenticate with invalid username', function () {
+    User::factory()->create([
+        'username' => 'valid.user',
+    ]);
+
+    $response = $this->from(route('login'))->post(route('login.store'), [
+        'username' => 'unknown.user',
+        'password' => 'password',
+    ]);
+
+    $response->assertSessionHasErrors('username');
+    $this->assertGuest();
+});
+
 test('users can not authenticate with invalid password', function () {
     $user = User::factory()->create();
 
-    $this->post(route('login.store'), [
-        'email' => $user->email,
+    $response = $this->from(route('login'))->post(route('login.store'), [
+        'username' => $user->username,
         'password' => 'wrong-password',
     ]);
 
+    $response->assertSessionHasErrors('username');
     $this->assertGuest();
 });
 
@@ -71,10 +121,10 @@ test('users can logout', function () {
 test('users are rate limited', function () {
     $user = User::factory()->create();
 
-    RateLimiter::increment(md5('login'.implode('|', [$user->email, '127.0.0.1'])), amount: 5);
+    RateLimiter::increment(md5('login'.implode('|', [$user->username, '127.0.0.1'])), amount: 5);
 
     $response = $this->post(route('login.store'), [
-        'email' => $user->email,
+        'username' => $user->username,
         'password' => 'wrong-password',
     ]);
 
