@@ -56,11 +56,16 @@ test('users can not authenticate with invalid password', function () {
 test('users can logout', function () {
     $user = User::factory()->create();
 
-    $response = $this->actingAs($user)->post(route('logout'));
+    $this->actingAs($user);
+
+    $sessionId = session()->getId();
+
+    $response = $this->post(route('logout'));
 
     $response->assertRedirect(route('home'));
 
     $this->assertGuest();
+    expect(session()->getId())->not->toBe($sessionId);
 });
 
 test('users are rate limited', function () {

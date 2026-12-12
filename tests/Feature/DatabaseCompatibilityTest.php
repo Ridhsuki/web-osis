@@ -21,11 +21,27 @@ it('defines portable mysql and sqlite connections', function () {
 });
 
 it('runs the application migrations', function () {
-    foreach (['migrations', 'users', 'password_reset_tokens', 'sessions', 'cache', 'jobs', 'passkeys'] as $table) {
+    foreach (['migrations', 'users', 'password_reset_tokens', 'sessions', 'cache', 'jobs'] as $table) {
         expect(Schema::hasTable($table))->toBeTrue();
     }
 
     expect(Schema::hasColumn('users', 'two_factor_confirmed_at'))->toBeTrue();
+});
+
+it('removes the passkeys table with the forward migration', function () {
+    expect(Schema::hasTable('passkeys'))->toBeFalse()
+        ->and(DB::table('migrations')->where('migration', '2026_12_12_000000_drop_passkeys_table')->exists())->toBeTrue();
+});
+
+it('preserves unrelated tables when passkeys are removed', function () {
+    $user = User::factory()->create();
+
+    expect(Schema::hasTable('users'))->toBeTrue()
+        ->and(Schema::hasTable('sessions'))->toBeTrue()
+        ->and(Schema::hasTable('password_reset_tokens'))->toBeTrue()
+        ->and(Schema::hasTable('cache'))->toBeTrue()
+        ->and(Schema::hasTable('jobs'))->toBeTrue()
+        ->and(User::query()->whereKey($user->id)->exists())->toBeTrue();
 });
 
 it('enforces unique constraints', function () {
@@ -33,36 +49,4 @@ it('enforces unique constraints', function () {
 
     expect(fn () => User::factory()->create(['email' => 'duplicate@example.com']))
         ->toThrow(QueryException::class);
-});
-
-it('enforces foreign keys on the active driver', function () {
-    if (DB::connection()->getDriverName() === 'sqlite') {
-        expect((int) DB::scalar('pragma foreign_keys'))->toBe(1);
-    }
-
-    expect(fn () => DB::table('passkeys')->insert([
-        'user_id' => 999999,
-        'name' => 'orphan',
-        'credential_id' => 'orphan-credential',
-        'credential' => json_encode(['id' => 'orphan-credential']),
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
-});
-
-it('cascades passkey deletion with its user', function () {
-    $user = User::factory()->create();
-
-    DB::table('passkeys')->insert([
-        'user_id' => $user->id,
-        'name' => 'laptop',
-        'credential_id' => 'credential-'.$user->id,
-        'credential' => json_encode(['id' => 'credential-'.$user->id]),
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]);
-
-    $user->delete();
-
-    expect(DB::table('passkeys')->where('user_id', $user->id)->count())->toBe(0);
 });
