@@ -39,7 +39,17 @@
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>
-            <title>{{ config('app.name', 'Laravel') }}</title>
+            <title>{{ config('app.name', 'OSIS SMP Baitul Quran Yogyakarta') }}</title>
+            <meta
+                data-inertia="description"
+                name="description"
+                content="Website resmi {{ config('app.name', 'OSIS SMP Baitul Quran Yogyakarta') }}."
+            />
+            <meta
+                data-inertia="application-name"
+                name="application-name"
+                content="{{ config('app.name', 'OSIS SMP Baitul Quran Yogyakarta') }}"
+            />
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">
