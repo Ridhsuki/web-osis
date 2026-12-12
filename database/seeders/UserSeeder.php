@@ -13,12 +13,14 @@ class UserSeeder extends Seeder
     {
         User::create([
             'name' => 'Admin User',
+            'username' => 'admin',
             'email' => 'admin@gmail.com',
             'password' => Hash::make('password'),
         ]);
 
         DB::table('users')->insert([
             'name' => 'Guest User',
+            'username' => 'guest',
             'email' => 'guest@example.com',
             'password' => Hash::make('password'),
         ]);
