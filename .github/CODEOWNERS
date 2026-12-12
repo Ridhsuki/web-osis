@@ -1,0 +1,19 @@
+# CODEOWNERS for web osis
+# Syntax: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Global repository owner
+* @ridhsuki
+
+# Core Architecture & Application Logic
+/app/ @ridhsuki
+/bootstrap/ @ridhsuki
+
+# Configuration & Security
+/config/ @ridhsuki
+/.github/ @ridhsuki
+
+# Database Migrations, Seeders, and Factories
+/database/ @ridhsuki
+
+# Routing & Public API
+/routes/ @ridhsuki
