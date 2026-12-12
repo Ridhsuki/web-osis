@@ -47,6 +47,9 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
+      - name: Generate Wayfinder routes
+        run: php artisan wayfinder:generate
+
       - name: Run Pint
         run: composer lint:check
 
@@ -101,13 +104,30 @@ jobs:
           tools: composer:v2
           coverage: none
 
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Install Node dependencies
+        run: npm ci
 
       - name: Prepare environment
         run: |
           cp .env.example .env
           php artisan key:generate
+
+      - name: Generate Wayfinder routes
+        run: php artisan wayfinder:generate
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Verify Vite manifest
+        run: test -f public/build/manifest.json
 
       - name: Run migrations
         run: php artisan migrate --force
@@ -136,13 +156,30 @@ jobs:
           tools: composer:v2
           coverage: none
 
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Install Node dependencies
+        run: npm ci
 
       - name: Prepare environment
         run: |
           cp .env.example .env
           php artisan key:generate
+
+      - name: Generate Wayfinder routes
+        run: php artisan wayfinder:generate
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Verify Vite manifest
+        run: test -f public/build/manifest.json
 
       - name: Run test suite
         run: php artisan test --compact
