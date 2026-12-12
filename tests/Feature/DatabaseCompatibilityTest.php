@@ -72,14 +72,23 @@ it('enforces unique constraints for username and non-null email while allowing m
         ->and($secondWithoutEmail->email)->toBeNull();
 });
 
-it('seeds valid usernames with UserSeeder', function () {
+it('seeds users from seeding configuration with UserSeeder', function () {
+    config([
+        'seeding.users' => [[
+            'name' => 'Database Admin',
+            'username' => 'db.admin',
+            'email' => null,
+            'password' => 'Strong-Pass-123!',
+        ]],
+        'seeding.invalid' => false,
+    ]);
+
     $this->seed(UserSeeder::class);
 
-    $admin = User::query()->where('username', 'admin')->first();
-    $guest = User::query()->where('username', 'guest')->first();
+    $admin = User::query()->where('username', 'db.admin')->first();
 
     expect($admin)->not->toBeNull()
-        ->and($guest)->not->toBeNull();
+        ->and($admin->email)->toBeNull();
 });
 
 it('backfills deterministic collision-safe usernames for existing users and removes email_verified_at', function () {
