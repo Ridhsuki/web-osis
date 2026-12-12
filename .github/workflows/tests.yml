@@ -48,7 +48,7 @@ jobs:
           php artisan key:generate
 
       - name: Generate Wayfinder routes
-        run: php artisan wayfinder:generate
+        run: php artisan wayfinder:generate --with-form
 
       - name: Run Pint
         run: composer lint:check
@@ -121,7 +121,7 @@ jobs:
           php artisan key:generate
 
       - name: Generate Wayfinder routes
-        run: php artisan wayfinder:generate
+        run: php artisan wayfinder:generate --with-form
 
       - name: Build frontend
         run: npm run build
@@ -173,7 +173,7 @@ jobs:
           php artisan key:generate
 
       - name: Generate Wayfinder routes
-        run: php artisan wayfinder:generate
+        run: php artisan wayfinder:generate --with-form
 
       - name: Build frontend
         run: npm run build
