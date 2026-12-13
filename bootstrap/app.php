@@ -15,7 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['sidebar_state']);
-        $middleware->redirectUsersTo(fn (): string => route('profile.edit'));
+        $middleware->redirectUsersTo('/admin');
 
         $middleware->web(append: [
             HandleInertiaRequests::class,
