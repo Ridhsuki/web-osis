@@ -13,7 +13,8 @@ return new class extends Migration
     {
         Schema::create('divisions', function (Blueprint $table): void {
             $table->id();
-            $table->string('name', 191)->unique();
+            $table->string('name', 191);
+            $table->string('name_key', 191)->unique();
             $table->unsignedInteger('sort_order')->default(1);
             $table->timestamps();
 

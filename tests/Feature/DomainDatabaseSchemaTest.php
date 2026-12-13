@@ -35,6 +35,7 @@ it('creates all domain tables with portable column definitions and no native enu
         'divisions' => [
             'id' => ['nullable' => false],
             'name' => ['nullable' => false, 'type' => 'varchar'],
+            'name_key' => ['nullable' => false, 'type' => 'varchar'],
             'sort_order' => ['nullable' => false],
             'created_at' => ['nullable' => true],
             'updated_at' => ['nullable' => true],
@@ -150,7 +151,7 @@ it('uses portable utf8mb4_unicode_ci collation on mysql and enables foreign keys
 it('defines all expected unique indexes, query indexes, and foreign keys', function () {
     $expectedIndexes = [
         'divisions' => [
-            ['columns' => ['name'], 'unique' => true],
+            ['columns' => ['name_key'], 'unique' => true],
             ['columns' => ['sort_order', 'id'], 'unique' => false],
         ],
         'members' => [
@@ -394,10 +395,11 @@ it('enforces normalized unique fields consistently regardless of database collat
         'sort_order' => 3,
     ]);
 
-    expect($division->name)->toBe('Divisi Pendidikan');
+    expect($division->name)->toBe('Divisi Pendidikan')
+        ->and($division->name_key)->toBe('divisi pendidikan');
 
     expect(fn () => Division::query()->create([
-        'name' => 'Divisi Pendidikan',
+        'name' => 'DIVISI PENDIDIKAN',
         'sort_order' => 4,
     ]))->toThrow(QueryException::class);
 
@@ -410,6 +412,57 @@ it('enforces normalized unique fields consistently regardless of database collat
         'slot' => HomepagePosition::Hero,
         'homepage_media_id' => null,
     ]))->toThrow(QueryException::class);
+});
+
+it('enforces case-insensitive division name uniqueness via name_key across engines while preserving display casing', function () {
+    $bph = Division::query()->create([
+        'name' => '  Badan Pengurus Harian  ',
+        'name_key' => 'manual-override-ignored',
+        'sort_order' => 1,
+    ]);
+
+    expect($bph->fresh()->name)->toBe('Badan Pengurus Harian')
+        ->and($bph->fresh()->name_key)->toBe('badan pengurus harian')
+        ->and($bph->toArray())->not->toHaveKey('name_key');
+
+    expect(fn () => Division::query()->create([
+        'name' => 'badan pengurus harian',
+        'sort_order' => 2,
+    ]))->toThrow(QueryException::class);
+
+    expect(fn () => Division::query()->create([
+        'name' => ' BADAN PENGURUS HARIAN ',
+        'sort_order' => 3,
+    ]))->toThrow(QueryException::class);
+
+    $otherDivision = Division::query()->create([
+        'name' => 'Divisi Humas & Dakwah',
+        'sort_order' => 2,
+    ]);
+
+    expect($otherDivision->name)->toBe('Divisi Humas & Dakwah')
+        ->and($otherDivision->name_key)->toBe('divisi humas & dakwah');
+
+    $bph->update([
+        'name' => '  Badan Pengurus Inti  ',
+        'name_key' => 'another-ignored-override',
+    ]);
+
+    expect($bph->fresh()->name)->toBe('Badan Pengurus Inti')
+        ->and($bph->fresh()->name_key)->toBe('badan pengurus inti');
+
+    expect(fn () => Division::query()->create([
+        'name' => 'BADAN PENGURUS INTI',
+        'sort_order' => 4,
+    ]))->toThrow(QueryException::class);
+
+    $reused = Division::query()->create([
+        'name' => 'Badan Pengurus Harian',
+        'sort_order' => 5,
+    ]);
+
+    expect($reused->name)->toBe('Badan Pengurus Harian')
+        ->and($reused->name_key)->toBe('badan pengurus harian');
 });
 
 it('persists news_articles, gallery_items, pillars, and finance_transactions attributes with expected types and casts', function () {

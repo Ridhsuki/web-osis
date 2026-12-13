@@ -70,7 +70,7 @@ SQLite without engine-specific column types (`ENUM`, `JSON`), generated columns,
 
 | Table                  | Model                           | Purpose & key columns                                                                                                                      | Relationships                     |
 | ---------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
-| `divisions`            | `App\Models\Division`           | OSIS divisions (`name` unique, `sort_order`)                                                                                               | `hasMany(Member::class)`          |
+| `divisions`            | `App\Models\Division`           | OSIS divisions (`name` display value, `name_key` unique normalized key, `sort_order`)                                                      | `hasMany(Member::class)`          |
 | `members`              | `App\Models\Member`             | OSIS members (`division_id`, `name`, `gender`, nullable `photo_path`, `vision_mission`)                                                    | `belongsTo(Division::class)`      |
 | `news_articles`        | `App\Models\NewsArticle`        | News articles (`title`, `slug` unique, `content` longText, nullable `image_path`, `published_date` date)                                   | —                                 |
 | `gallery_items`        | `App\Models\GalleryItem`        | Gallery photos (`title`, required `image_path`, `description`)                                                                             | —                                 |
@@ -99,16 +99,16 @@ Eloquent backed-enum casts and Laravel `Rule::enum(...)` validation reject inval
 ### Charset, collation, and normalization
 
 - MySQL and MariaDB connections use `utf8mb4` with `utf8mb4_unicode_ci` (never `utf8mb4_0900_*`, which MariaDB 10.4 does not support).
-- Indexed `string` columns stay at or below 191 characters (`divisions.name`, `news_articles.slug`, `members.name`, `finance_transactions.category`) so composite and unique indexes remain within InnoDB index key limits across MariaDB 10.4 and MySQL 8.4.
-- Uniqueness semantics do not depend on database collation:
+- Indexed `string` columns stay at or below 191 characters (`divisions.name`, `divisions.name_key`, `news_articles.slug`, `members.name`, `finance_transactions.category`) so composite and unique indexes remain within InnoDB index key limits across MariaDB 10.4 and MySQL 8.4.
+- Uniqueness semantics do not depend on database collation because every unique string column is normalized at the application layer before persistence:
     - `User` trims and lowercases `username` and `email` (storing blank emails as `null`) in model mutators, `ProfileUpdateRequest`, and `UserSeeder`, backed by unique database indexes.
     - `NewsArticle` normalizes `slug` to lowercase/trimmed on assignment, backed by a unique index.
-    - `Division` trims `name` on assignment, backed by a unique index.
+    - `Division` preserves trimmed user-entered casing in `name` while storing a separate non-fillable, hidden `name_key` column (`string(191)`) with a unique index. `Division::normalizeNameKey()` derives `name_key` deterministically via `Str::lower(trim($name))` on assignment and inside a `saving` model hook whenever `name` is set or updated. Because `name_key` is always lowercase and trimmed, SQLite (`BINARY` comparison) and MySQL/MariaDB (`utf8mb4_unicode_ci`) enforce identical case-insensitive uniqueness without relying on database collation, generated columns, or functional indexes, while keeping the display value in `name` untouched.
     - `HomepageSlot` enforces lowercase enum values (`hero`, `banner`) with a unique index on `slot`.
 
 ### Indexes and query paths
 
-- `divisions`: `unique(name)` for duplicate prevention; `index(sort_order, id)` for ordered division listings on Beranda, Divisi, Anggota filters, and admin management.
+- `divisions`: `unique(name_key)` for engine-independent, case-insensitive duplicate prevention; `index(sort_order, id)` for ordered division listings on Beranda, Divisi, Anggota filters, and admin management.
 - `members`: `index(division_id, gender)` for division-grouped listings and combined directory filters; `index(gender)` for gender filtering and summary counts; `index(name)` for member sorting and name lookup.
 - `news_articles`: `unique(slug)` for `/berita/{slug}` article lookup; `index(published_date, id)` for newest-first listing and pagination.
 - `gallery_items`: `index(created_at, id)` for newest-first gallery pagination and homepage previews.
