@@ -2,10 +2,10 @@
 
 namespace App\Enums;
 
-enum PosisiBeranda: string
+enum Gender: string
 {
-    case Hero = 'hero';
-    case Banner = 'banner';
+    case Male = 'male';
+    case Female = 'female';
 
     /**
      * Get the human-readable Indonesian label.
@@ -13,8 +13,8 @@ enum PosisiBeranda: string
     public function label(): string
     {
         return match ($this) {
-            self::Hero => 'Hero Utama',
-            self::Banner => 'Banner Pengenalan',
+            self::Male => 'Ikhwan',
+            self::Female => 'Akhwat',
         };
     }
 }

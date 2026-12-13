@@ -68,54 +68,54 @@ SQLite without engine-specific column types (`ENUM`, `JSON`), generated columns,
 
 ### Tables and relationships
 
-| Table           | Model                     | Purpose & key columns                                                                                                  | Relationships                                        |
-| --------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `divisi`        | `App\Models\Divisi`       | OSIS divisions (`nama_divisi` unique, `urutan`)                                                                        | `hasMany(Anggota::class, 'divisi_id')`               |
-| `anggota`       | `App\Models\Anggota`      | OSIS members (`divisi_id`, `nama`, `jenis_kelamin`, nullable `foto`, `visi_misi`)                                      | `belongsTo(Divisi::class, 'divisi_id')`              |
-| `berita`        | `App\Models\Berita`       | News articles (`judul`, `slug` unique, `isi` longText, nullable `gambar`, `tanggal` date)                              | —                                                    |
-| `galeri`        | `App\Models\Galeri`       | Gallery photos (`judul`, required `foto`, `keterangan`)                                                                | —                                                    |
-| `pilar`         | `App\Models\Pilar`        | Organizational pillars (`title`, `deskripsi`, nullable `avatar`, `urutan`)                                             | —                                                    |
-| `beranda_media` | `App\Models\BerandaMedia` | Homepage media library (`judul`, `posisi`, required `foto`)                                                            | `hasMany(BerandaSlot::class, 'beranda_media_id')`    |
-| `beranda_slots` | `App\Models\BerandaSlot`  | Active homepage slots (`slot` unique, nullable `beranda_media_id`)                                                     | `belongsTo(BerandaMedia::class, 'beranda_media_id')` |
-| `dana_osis`     | `App\Models\DanaOsis`     | Internal finance ledger (`tanggal` date, `jenis`, `kategori`, `keterangan`, `nominal` unsignedBigInteger whole Rupiah) | —                                                    |
+| Table                  | Model                           | Purpose & key columns                                                                                                                      | Relationships                     |
+| ---------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| `divisions`            | `App\Models\Division`           | OSIS divisions (`name` unique, `sort_order`)                                                                                               | `hasMany(Member::class)`          |
+| `members`              | `App\Models\Member`             | OSIS members (`division_id`, `name`, `gender`, nullable `photo_path`, `vision_mission`)                                                    | `belongsTo(Division::class)`      |
+| `news_articles`        | `App\Models\NewsArticle`        | News articles (`title`, `slug` unique, `content` longText, nullable `image_path`, `published_date` date)                                   | —                                 |
+| `gallery_items`        | `App\Models\GalleryItem`        | Gallery photos (`title`, required `image_path`, `description`)                                                                             | —                                 |
+| `pillars`              | `App\Models\Pillar`             | Organizational pillars (`title`, `description`, nullable `avatar_path`, `sort_order`)                                                      | —                                 |
+| `homepage_media`       | `App\Models\HomepageMedia`      | Homepage media library (`title`, `position`, required `image_path`)                                                                        | `hasMany(HomepageSlot::class)`    |
+| `homepage_slots`       | `App\Models\HomepageSlot`       | Active homepage slots (`slot` unique, nullable `homepage_media_id`)                                                                        | `belongsTo(HomepageMedia::class)` |
+| `finance_transactions` | `App\Models\FinanceTransaction` | Internal finance ledger (`transaction_date` date, `transaction_type`, `category`, `description`, `amount` unsignedBigInteger whole Rupiah) | —                                 |
 
-Note: `pilar.deskripsi` is used instead of the SQL keyword `desc` for portable queries.
+All internal code, database, migration, enum, and API identifiers use English. User-facing content, labels, validation messages, and editorial data use the application's configured locale, currently Indonesian (including stored division names, member bios, news articles, gallery captions, finance categories, and public URL paths such as `/berita/{slug}`).
 
 ### Foreign-key deletion rules
 
-- `anggota.divisi_id` → `divisi.id` uses `ON DELETE RESTRICT` (`restrictOnDelete()`). A division that still has members cannot be deleted.
-- `beranda_slots.beranda_media_id` → `beranda_media.id` is nullable and uses `ON DELETE SET NULL` (`nullOnDelete()`). Deleting a library item clears any slot referencing it without deleting the slot row, and the same media item may fill both `hero` and `banner` slots.
+- `members.division_id` → `divisions.id` uses `ON DELETE RESTRICT` (`restrictOnDelete()`). A division that still has members cannot be deleted.
+- `homepage_slots.homepage_media_id` → `homepage_media.id` is nullable and uses `ON DELETE SET NULL` (`nullOnDelete()`). Deleting a library item clears any slot referencing it without deleting the slot row, and the same media item may fill both `hero` and `banner` slots.
 
 ### Enum storage convention
 
-Fixed-vocabulary fields are stored in `string(20)` (`VARCHAR(20)`) columns and cast to PHP string-backed enums in Eloquent:
+Fixed-vocabulary fields are stored in `string(20)` (`VARCHAR(20)`) columns and cast to PHP string-backed enums with English cases/values and Indonesian `label()` output:
 
-- `anggota.jenis_kelamin` → `App\Enums\JenisKelamin` (`ikhwan`, `akhwat`)
-- `beranda_media.posisi` and `beranda_slots.slot` → `App\Enums\PosisiBeranda` (`hero`, `banner`)
-- `dana_osis.jenis` → `App\Enums\JenisTransaksi` (`pemasukan`, `pengeluaran`)
+- `members.gender` → `App\Enums\Gender` (`male` → `Ikhwan`, `female` → `Akhwat`)
+- `homepage_media.position` and `homepage_slots.slot` → `App\Enums\HomepagePosition` (`hero` → `Hero Utama`, `banner` → `Banner Pengenalan`)
+- `finance_transactions.transaction_type` → `App\Enums\TransactionType` (`income` → `Pemasukan`, `expense` → `Pengeluaran`)
 
 Eloquent backed-enum casts and Laravel `Rule::enum(...)` validation reject invalid values at the application layer.
 
 ### Charset, collation, and normalization
 
 - MySQL and MariaDB connections use `utf8mb4` with `utf8mb4_unicode_ci` (never `utf8mb4_0900_*`, which MariaDB 10.4 does not support).
-- Indexed `string` columns stay at or below 191 characters (`divisi.nama_divisi`, `berita.slug`, `anggota.nama`, `dana_osis.kategori`) so composite and unique indexes remain within InnoDB index key limits across MariaDB 10.4 and MySQL 8.4.
+- Indexed `string` columns stay at or below 191 characters (`divisions.name`, `news_articles.slug`, `members.name`, `finance_transactions.category`) so composite and unique indexes remain within InnoDB index key limits across MariaDB 10.4 and MySQL 8.4.
 - Uniqueness semantics do not depend on database collation:
     - `User` trims and lowercases `username` and `email` (storing blank emails as `null`) in model mutators, `ProfileUpdateRequest`, and `UserSeeder`, backed by unique database indexes.
-    - `Berita` normalizes `slug` to lowercase/trimmed on assignment, backed by a unique index.
-    - `Divisi` trims `nama_divisi` on assignment, backed by a unique index.
-    - `BerandaSlot` enforces lowercase enum values (`hero`, `banner`) with a unique index on `slot`.
+    - `NewsArticle` normalizes `slug` to lowercase/trimmed on assignment, backed by a unique index.
+    - `Division` trims `name` on assignment, backed by a unique index.
+    - `HomepageSlot` enforces lowercase enum values (`hero`, `banner`) with a unique index on `slot`.
 
 ### Indexes and query paths
 
-- `divisi`: `unique(nama_divisi)` for duplicate prevention; `index(urutan, id)` for ordered division listings on Beranda, Divisi, Anggota filters, and admin management.
-- `anggota`: `index(divisi_id, jenis_kelamin)` for division-grouped listings and combined directory filters; `index(jenis_kelamin)` for gender filtering and summary counts; `index(nama)` for member sorting and name lookup.
-- `berita`: `unique(slug)` for `/berita/{slug}` article lookup; `index(tanggal, id)` for newest-first listing and pagination.
-- `galeri`: `index(created_at, id)` for newest-first gallery pagination and homepage previews.
-- `pilar`: `index(urutan, id)` for ordered pillar rendering on Beranda and admin management.
-- `beranda_media`: `index(posisi, created_at)` for slot-filtered media library grids.
-- `beranda_slots`: `unique(slot)` for active slot lookup; `index(beranda_media_id)` for foreign-key lookups across SQLite and MySQL.
-- `dana_osis`: `index(tanggal, id)` for newest-first ledger listings; `index(jenis, tanggal, id)` for type filtering and SQL aggregates; `index(kategori)` for category filtering.
+- `divisions`: `unique(name)` for duplicate prevention; `index(sort_order, id)` for ordered division listings on Beranda, Divisi, Anggota filters, and admin management.
+- `members`: `index(division_id, gender)` for division-grouped listings and combined directory filters; `index(gender)` for gender filtering and summary counts; `index(name)` for member sorting and name lookup.
+- `news_articles`: `unique(slug)` for `/berita/{slug}` article lookup; `index(published_date, id)` for newest-first listing and pagination.
+- `gallery_items`: `index(created_at, id)` for newest-first gallery pagination and homepage previews.
+- `pillars`: `index(sort_order, id)` for ordered pillar rendering on Beranda and admin management.
+- `homepage_media`: `index(position, created_at)` for slot-filtered media library grids.
+- `homepage_slots`: `unique(slot)` for active slot lookup; `index(homepage_media_id)` for foreign-key lookups across SQLite and MySQL.
+- `finance_transactions`: `index(transaction_date, id)` for newest-first ledger listings; `index(transaction_type, transaction_date, id)` for type filtering and SQL aggregates; `index(category)` for category filtering.
 
 ### Deferred behavior
 

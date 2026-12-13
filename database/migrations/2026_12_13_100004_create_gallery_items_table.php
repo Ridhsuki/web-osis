@@ -11,15 +11,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('pilar', function (Blueprint $table): void {
+        Schema::create('gallery_items', function (Blueprint $table): void {
             $table->id();
-            $table->string('title', 191);
-            $table->text('deskripsi');
-            $table->string('avatar', 255)->nullable();
-            $table->unsignedInteger('urutan')->default(1);
+            $table->string('title', 255);
+            $table->string('image_path', 255);
+            $table->text('description');
             $table->timestamps();
 
-            $table->index(['urutan', 'id']);
+            $table->index(['created_at', 'id']);
         });
     }
 
@@ -28,6 +27,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('pilar');
+        Schema::dropIfExists('gallery_items');
     }
 };

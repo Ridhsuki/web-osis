@@ -2,26 +2,24 @@
 
 namespace App\Models;
 
-use App\Enums\PosisiBeranda;
+use App\Enums\HomepagePosition;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
- * @property string $judul
- * @property PosisiBeranda $posisi
- * @property string $foto
+ * @property string $title
+ * @property HomepagePosition $position
+ * @property string $image_path
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
- * @property-read Collection<int, BerandaSlot> $slots
+ * @property-read Collection<int, HomepageSlot> $slots
  */
-#[Table('beranda_media')]
-#[Fillable(['judul', 'posisi', 'foto'])]
-class BerandaMedia extends Model
+#[Fillable(['title', 'position', 'image_path'])]
+class HomepageMedia extends Model
 {
     /**
      * Get the attributes that should be cast.
@@ -31,17 +29,17 @@ class BerandaMedia extends Model
     protected function casts(): array
     {
         return [
-            'posisi' => PosisiBeranda::class,
+            'position' => HomepagePosition::class,
         ];
     }
 
     /**
      * Get the homepage slots referencing this media item.
      *
-     * @return HasMany<BerandaSlot, $this>
+     * @return HasMany<HomepageSlot, $this>
      */
     public function slots(): HasMany
     {
-        return $this->hasMany(BerandaSlot::class, 'beranda_media_id');
+        return $this->hasMany(HomepageSlot::class);
     }
 }

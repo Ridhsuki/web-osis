@@ -11,13 +11,16 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('divisi', function (Blueprint $table): void {
+        Schema::create('news_articles', function (Blueprint $table): void {
             $table->id();
-            $table->string('nama_divisi', 191)->unique();
-            $table->unsignedInteger('urutan')->default(1);
+            $table->string('title', 255);
+            $table->string('slug', 191)->unique();
+            $table->longText('content');
+            $table->string('image_path', 255)->nullable();
+            $table->date('published_date');
             $table->timestamps();
 
-            $table->index(['urutan', 'id']);
+            $table->index(['published_date', 'id']);
         });
     }
 
@@ -26,6 +29,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('divisi');
+        Schema::dropIfExists('news_articles');
     }
 };

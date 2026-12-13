@@ -2,10 +2,10 @@
 
 namespace App\Enums;
 
-enum JenisKelamin: string
+enum TransactionType: string
 {
-    case Ikhwan = 'ikhwan';
-    case Akhwat = 'akhwat';
+    case Income = 'income';
+    case Expense = 'expense';
 
     /**
      * Get the human-readable Indonesian label.
@@ -13,8 +13,8 @@ enum JenisKelamin: string
     public function label(): string
     {
         return match ($this) {
-            self::Ikhwan => 'Ikhwan',
-            self::Akhwat => 'Akhwat',
+            self::Income => 'Pemasukan',
+            self::Expense => 'Pengeluaran',
         };
     }
 }

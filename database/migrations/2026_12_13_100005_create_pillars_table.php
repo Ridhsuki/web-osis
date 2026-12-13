@@ -11,16 +11,15 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('berita', function (Blueprint $table): void {
+        Schema::create('pillars', function (Blueprint $table): void {
             $table->id();
-            $table->string('judul', 255);
-            $table->string('slug', 191)->unique();
-            $table->longText('isi');
-            $table->string('gambar', 255)->nullable();
-            $table->date('tanggal');
+            $table->string('title', 191);
+            $table->text('description');
+            $table->string('avatar_path', 255)->nullable();
+            $table->unsignedInteger('sort_order')->default(1);
             $table->timestamps();
 
-            $table->index(['tanggal', 'id']);
+            $table->index(['sort_order', 'id']);
         });
     }
 
@@ -29,6 +28,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('berita');
+        Schema::dropIfExists('pillars');
     }
 };

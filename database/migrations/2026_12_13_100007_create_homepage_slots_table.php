@@ -11,14 +11,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('beranda_media', function (Blueprint $table): void {
+        Schema::create('homepage_slots', function (Blueprint $table): void {
             $table->id();
-            $table->string('judul', 255);
-            $table->string('posisi', 20);
-            $table->string('foto', 255);
+            $table->string('slot', 20)->unique();
+            $table->foreignId('homepage_media_id')->nullable()->constrained('homepage_media')->nullOnDelete();
             $table->timestamps();
 
-            $table->index(['posisi', 'created_at']);
+            $table->index('homepage_media_id');
         });
     }
 
@@ -27,6 +26,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('beranda_media');
+        Schema::dropIfExists('homepage_slots');
     }
 };

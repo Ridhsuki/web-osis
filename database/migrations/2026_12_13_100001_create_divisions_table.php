@@ -11,13 +11,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('beranda_slots', function (Blueprint $table): void {
+        Schema::create('divisions', function (Blueprint $table): void {
             $table->id();
-            $table->string('slot', 20)->unique();
-            $table->foreignId('beranda_media_id')->nullable()->constrained('beranda_media')->nullOnDelete();
+            $table->string('name', 191)->unique();
+            $table->unsignedInteger('sort_order')->default(1);
             $table->timestamps();
 
-            $table->index('beranda_media_id');
+            $table->index(['sort_order', 'id']);
         });
     }
 
@@ -26,6 +26,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('beranda_slots');
+        Schema::dropIfExists('divisions');
     }
 };

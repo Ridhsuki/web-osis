@@ -11,14 +11,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('galeri', function (Blueprint $table): void {
+        Schema::create('homepage_media', function (Blueprint $table): void {
             $table->id();
-            $table->string('judul', 255);
-            $table->string('foto', 255);
-            $table->text('keterangan');
+            $table->string('title', 255);
+            $table->string('position', 20);
+            $table->string('image_path', 255);
             $table->timestamps();
 
-            $table->index(['created_at', 'id']);
+            $table->index(['position', 'created_at']);
         });
     }
 
@@ -27,6 +27,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('galeri');
+        Schema::dropIfExists('homepage_media');
     }
 };
