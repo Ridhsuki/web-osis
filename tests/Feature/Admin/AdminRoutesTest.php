@@ -1,0 +1,91 @@
+<?php
+
+use App\Models\User;
+use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
+
+dataset('adminRoutes', [
+    'admin dashboard' => ['GET', 'admin.dashboard', 'admin', 'admin/dashboard'],
+]);
+
+test('guests are redirected to login for every admin route', function (string $method, string $routeName, string $expectedUri) {
+    $route = Route::getRoutes()->getByName($routeName);
+
+    expect($route)->not->toBeNull()
+        ->and($route?->uri())->toBe($expectedUri);
+
+    $response = $this->call($method, route($routeName));
+
+    $response->assertRedirect(route('login'));
+})->with('adminRoutes');
+
+test('authenticated administrators can access every admin route without email verification', function (string $method, string $routeName, string $expectedUri, string $component) {
+    $user = User::factory()->withoutEmail()->create();
+
+    $response = $this->actingAs($user)->call($method, route($routeName));
+
+    $response->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component($component)
+            ->where('name', config('app.name')),
+        );
+})->with('adminRoutes');
+
+test('every admin route has auth middleware, admin prefixing, and no verified middleware', function () {
+    $adminRoutes = collect(Route::getRoutes()->getRoutes())
+        ->filter(function (RoutingRoute $route): bool {
+            $uri = $route->uri();
+            $name = (string) $route->getName();
+
+            return $uri === 'admin'
+                || str_starts_with($uri, 'admin/')
+                || str_starts_with($name, 'admin.');
+        })
+        ->values();
+
+    expect($adminRoutes->map(fn (RoutingRoute $route): ?string => $route->getName())->all())
+        ->toBe(['admin.dashboard']);
+
+    foreach ($adminRoutes as $route) {
+        $middleware = $route->gatherMiddleware();
+
+        expect($route->uri())->toStartWith('admin')
+            ->and($route->getName())->toStartWith('admin.')
+            ->and($middleware)->toContain('web')
+            ->and($middleware)->toContain('auth')
+            ->and($middleware)->not->toContain('verified');
+    }
+});
+
+test('successful login redirects to and renders the admin dashboard', function () {
+    $user = User::factory()->create([
+        'username' => 'osis.guard',
+    ]);
+
+    $this->followingRedirects()
+        ->post(route('login.store'), [
+            'username' => $user->username,
+            'password' => 'password',
+        ])
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/dashboard')
+            ->where('auth.user.username', 'osis.guard')
+            ->where('name', config('app.name')),
+        );
+
+    $this->assertAuthenticatedAs($user);
+});
+
+test('authenticated user visiting login is redirected to the working admin dashboard', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->followingRedirects()
+        ->get(route('login'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/dashboard'),
+        );
+});

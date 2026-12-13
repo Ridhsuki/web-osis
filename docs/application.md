@@ -44,3 +44,19 @@ override `APP_TIMEZONE` in `.env` if a different deployment timezone is required
   config cache after changing any of these environment variables.
 - Vite inlines `VITE_APP_NAME` at build time (`npm run build`). Rebuild frontend assets
   if `APP_NAME` or `VITE_APP_NAME` changes.
+
+## Admin area and authentication boundary
+
+- **Route group**: `routes/admin.php` is registered in `bootstrap/app.php` under the
+  `/admin` URL prefix and `admin.*` route name prefix with `web` and `auth`
+  middleware. All admin routes must remain inside this authenticated group.
+- **Authentication**: Admin access is protected by Laravel's server-side session
+  authentication (`auth` middleware) via username login. Unauthenticated requests
+  redirect to `/login`, and successful logins redirect to `/admin`.
+- **Single-role administrator model**: There is no public registration, no `verified`
+  email-verification middleware, and no separate role or permission system; every
+  authenticated application account accesses `/admin`.
+- **Placeholder dashboard**: `GET /admin` (`admin.dashboard`,
+  `App\Http\Controllers\Admin\DashboardController@index`) currently renders the minimal
+  placeholder Inertia page `resources/js/pages/admin/dashboard.tsx` until the full admin
+  shell and CMS features are built.
