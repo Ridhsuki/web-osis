@@ -18,6 +18,10 @@ class ProfileUpdateRequest extends FormRequest
     {
         $updates = [];
 
+        if (is_string($this->input('name'))) {
+            $updates['name'] = trim($this->input('name'));
+        }
+
         if (is_string($this->input('username'))) {
             $updates['username'] = Str::lower(trim($this->input('username')));
         }

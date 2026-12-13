@@ -60,3 +60,23 @@ override `APP_TIMEZONE` in `.env` if a different deployment timezone is required
   `App\Http\Controllers\Admin\DashboardController@index`) currently renders the minimal
   placeholder Inertia page `resources/js/pages/admin/dashboard.tsx` until the full admin
   shell and CMS features are built.
+
+## Administrator account settings
+
+Authenticated administrators manage their own account under `/settings`:
+
+- **Profile (`GET/PATCH /settings/profile`)**: Updates `name`, `username`, and optional
+  `email` via `App\Http\Controllers\Settings\ProfileController` and
+  `App\Http\Requests\Settings\ProfileUpdateRequest`. `username` and `email` are trimmed
+  and normalized to lowercase, blank `email` values are stored as `null`, and uniqueness
+  validation ignores the authenticated user.
+- **Password (`PUT /settings/password`)**: Updates the administrator password via
+  `App\Http\Controllers\Settings\SecurityController` after validating `current_password`
+  and confirming the new password against `Password::defaults()`.
+- **Optional TOTP 2FA (`GET /settings/security`)**: Protected by Fortify's password
+  confirmation (`RequirePassword`). Administrators can enroll with a QR code or setup key,
+  confirm with a 6-digit TOTP code, view or regenerate recovery codes, and disable 2FA.
+- **Shared Inertia user payload**: `HandleInertiaRequests` shares only `id`, `name`,
+  `username`, and nullable `email` under `auth.user`.
+- **Intentionally excluded**: Email verification, passkey management, appearance switching,
+  and self-service account deletion remain disabled.

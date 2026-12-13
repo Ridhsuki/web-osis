@@ -4,10 +4,6 @@ export type User = {
     username: string;
     email: string | null;
     avatar?: string;
-    two_factor_enabled?: boolean;
-    created_at: string;
-    updated_at: string;
-    [key: string]: unknown;
 };
 
 export type Auth = {
