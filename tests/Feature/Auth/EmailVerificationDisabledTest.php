@@ -20,10 +20,10 @@ test('the user model does not require email verification', function () {
     expect(User::factory()->make())->not->toBeInstanceOf(MustVerifyEmail::class);
 });
 
-test('users without an email address can access the dashboard', function () {
+test('users without an email address can access authenticated settings routes', function () {
     $user = User::factory()->withoutEmail()->create();
 
     $this->actingAs($user)
-        ->get(route('dashboard'))
+        ->get(route('profile.edit'))
         ->assertOk();
 });
