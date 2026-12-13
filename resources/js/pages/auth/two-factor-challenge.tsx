@@ -23,18 +23,18 @@ export default function TwoFactorChallenge() {
     }>(() => {
         if (showRecoveryInput) {
             return {
-                title: 'Recovery code',
+                title: 'Kode pemulihan',
                 description:
-                    'Please confirm access to your account by entering one of your emergency recovery codes.',
-                toggleText: 'login using an authentication code',
+                    'Konfirmasi akses akun dengan memasukkan salah satu kode pemulihan darurat Anda.',
+                toggleText: 'masuk menggunakan kode autentikator',
             };
         }
 
         return {
-            title: 'Authentication code',
+            title: 'Kode autentikasi',
             description:
-                'Enter the authentication code provided by your authenticator application.',
-            toggleText: 'login using a recovery code',
+                'Masukkan kode autentikasi dari aplikasi autentikator Anda.',
+            toggleText: 'masuk menggunakan kode pemulihan',
         };
     }, [showRecoveryInput]);
 
@@ -51,7 +51,7 @@ export default function TwoFactorChallenge() {
 
     return (
         <>
-            <Head title="Two-factor authentication" />
+            <Head title="Autentikasi Dua Faktor" />
 
             <div className="space-y-6">
                 <Form
@@ -67,9 +67,14 @@ export default function TwoFactorChallenge() {
                                     <Input
                                         name="recovery_code"
                                         type="text"
-                                        placeholder="Enter recovery code"
+                                        placeholder="Masukkan kode pemulihan"
                                         autoFocus={showRecoveryInput}
                                         required
+                                        aria-invalid={
+                                            errors.recovery_code
+                                                ? true
+                                                : undefined
+                                        }
                                     />
                                     <InputError
                                         message={errors.recovery_code}
@@ -81,8 +86,8 @@ export default function TwoFactorChallenge() {
                                         <InputOTP
                                             name="code"
                                             maxLength={OTP_MAX_LENGTH}
-                                            value={code}
                                             onChange={(value) => setCode(value)}
+                                            value={code}
                                             disabled={processing}
                                             pattern={REGEXP_ONLY_DIGITS}
                                             autoFocus
@@ -109,11 +114,11 @@ export default function TwoFactorChallenge() {
                                 className="w-full"
                                 disabled={processing}
                             >
-                                Continue
+                                {processing ? 'Memverifikasi...' : 'Lanjutkan'}
                             </Button>
 
                             <div className="text-center text-sm text-muted-foreground">
-                                <span>or you can </span>
+                                <span>atau Anda dapat </span>
                                 <button
                                     type="button"
                                     className="cursor-pointer text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current!"
