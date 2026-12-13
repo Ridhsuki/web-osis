@@ -32,10 +32,10 @@ test('root template does not render dark mode class or appearance detection scri
         ->assertDontSee('prefers-color-scheme: dark', false);
 });
 
-test('authenticated users visiting login redirect to profile settings', function () {
+test('authenticated users visiting login redirect to admin', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
         ->get(route('login'))
-        ->assertRedirect(route('profile.edit'));
+        ->assertRedirect('/admin');
 });

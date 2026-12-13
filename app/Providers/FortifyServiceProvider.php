@@ -2,11 +2,13 @@
 
 namespace App\Providers;
 
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Fortify;
 
@@ -51,9 +53,24 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $throttleKey = Str::transliterate(Str::lower((string) $request->input(Fortify::username())).'|'.$request->ip());
 
-            return Limit::perMinute(5)->by($throttleKey);
+            return Limit::perMinute(5)
+                ->by($throttleKey)
+                ->response(function (Request $request, array $headers): never {
+                    event(new Lockout($request));
+
+                    $seconds = max(1, (int) ($headers['Retry-After'] ?? 60));
+
+                    throw ValidationException::withMessages([
+                        Fortify::username() => [
+                            __('auth.throttle', [
+                                'seconds' => $seconds,
+                                'minutes' => (int) ceil($seconds / 60),
+                            ]),
+                        ],
+                    ])->redirectTo(route('login'))->status(429);
+                });
         });
     }
 }
