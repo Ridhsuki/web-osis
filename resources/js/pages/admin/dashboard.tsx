@@ -232,9 +232,9 @@ export default function AdminDashboard({
                                 Panel Dibangun Bertahap
                             </h2>
                             <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                                Dashboard dan navigasi modul utama aktif
-                                sekarang. Halaman tujuan aksi cepat menampilkan
-                                pratinjau modul hingga fitur CRUD penuh dirilis,
+                                Dashboard, navigasi modul utama, dan pengelolaan
+                                Divisi aktif sekarang. Modul lainnya menampilkan
+                                pratinjau hingga fitur CRUD penuh dirilis,
                                 sementara Pilar dan Dana OSIS menyusul pada
                                 tahap berikutnya.
                             </p>

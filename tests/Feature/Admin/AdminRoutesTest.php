@@ -8,7 +8,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 dataset('adminRoutes', [
     'admin dashboard' => ['GET', 'admin.dashboard', 'admin', 'admin/dashboard'],
     'admin homepage media' => ['GET', 'admin.homepage-media.index', 'admin/beranda-media', 'admin/module-placeholder'],
-    'admin divisions' => ['GET', 'admin.divisions.index', 'admin/divisi', 'admin/module-placeholder'],
+    'admin divisions' => ['GET', 'admin.divisions.index', 'admin/divisi', 'admin/divisions/index'],
     'admin members' => ['GET', 'admin.members.index', 'admin/anggota', 'admin/module-placeholder'],
     'admin news' => ['GET', 'admin.news.index', 'admin/berita', 'admin/module-placeholder'],
     'admin gallery' => ['GET', 'admin.gallery.index', 'admin/galeri', 'admin/module-placeholder'],
@@ -54,17 +54,32 @@ test('every admin route has auth middleware, admin prefixing, and no verified mi
             'admin.dashboard',
             'admin.homepage-media.index',
             'admin.divisions.index',
+            'admin.divisions.store',
+            'admin.divisions.update',
+            'admin.divisions.destroy',
             'admin.members.index',
             'admin.news.index',
             'admin.gallery.index',
         ]);
+
+    $expectedMethods = [
+        'admin.dashboard' => ['GET', 'HEAD'],
+        'admin.homepage-media.index' => ['GET', 'HEAD'],
+        'admin.divisions.index' => ['GET', 'HEAD'],
+        'admin.divisions.store' => ['POST'],
+        'admin.divisions.update' => ['PUT', 'PATCH'],
+        'admin.divisions.destroy' => ['DELETE'],
+        'admin.members.index' => ['GET', 'HEAD'],
+        'admin.news.index' => ['GET', 'HEAD'],
+        'admin.gallery.index' => ['GET', 'HEAD'],
+    ];
 
     foreach ($adminRoutes as $route) {
         $middleware = $route->gatherMiddleware();
 
         expect($route->uri())->toStartWith('admin')
             ->and($route->getName())->toStartWith('admin.')
-            ->and($route->methods())->toBe(['GET', 'HEAD'])
+            ->and($route->methods())->toBe($expectedMethods[$route->getName()])
             ->and($middleware)->toContain('web')
             ->and($middleware)->toContain('auth')
             ->and($middleware)->not->toContain('verified');
