@@ -1,6 +1,7 @@
 import { createInertiaApp } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import AdminLayout from '@/layouts/admin-layout';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import ErrorLayout from '@/layouts/error-layout';
@@ -25,7 +26,7 @@ void createInertiaApp({
             case name.startsWith('errors/'):
                 return ErrorLayout;
             case name.startsWith('admin/'):
-                return AppLayout;
+                return AdminLayout;
             default:
                 return PublicLayout;
         }

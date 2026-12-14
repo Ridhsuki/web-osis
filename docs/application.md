@@ -132,16 +132,142 @@ for the Dana OSIS admin feature (Issue #39).
 - **Route group**: `routes/admin.php` is registered in `bootstrap/app.php` under the
   `/admin` URL prefix and `admin.*` route name prefix with `web` and `auth`
   middleware. All admin routes must remain inside this authenticated group.
+- **Registered routes**:
+    - `GET /admin` (`admin.dashboard`) → `App\Http\Controllers\Admin\DashboardController@index`
+    - `GET /admin/beranda-media` (`admin.homepage-media.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/divisi` (`admin.divisions.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/anggota` (`admin.members.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/berita` (`admin.news.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/galeri` (`admin.gallery.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+- **Registered routes**:
+    - `GET /admin` (`admin.dashboard`) → `App\Http\Controllers\Admin\DashboardController@index`
+    - `GET /admin/beranda-media` (`admin.homepage-media.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/divisi` (`admin.divisions.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/anggota` (`admin.members.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/berita` (`admin.news.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/galeri` (`admin.gallery.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
 - **Authentication**: Admin access is protected by Laravel's server-side session
   authentication (`auth` middleware) via username login. Unauthenticated requests
   redirect to `/login`, and successful logins redirect to `/admin`.
 - **Single-role administrator model**: There is no public registration, no `verified`
   email-verification middleware, and no separate role or permission system; every
   authenticated application account accesses `/admin`.
-- **Placeholder dashboard**: `GET /admin` (`admin.dashboard`,
-  `App\Http\Controllers\Admin\DashboardController@index`) currently renders the minimal
-  placeholder Inertia page `resources/js/pages/admin/dashboard.tsx` until the full admin
-  shell and CMS features are built.
+
+## Admin shell and dashboard
+
+- **Dedicated layout**: `resources/js/app.tsx` maps every `admin/*` Inertia page to
+  `resources/js/layouts/admin-layout.tsx` (`AdminLayout`), keeping the admin panel
+  separate from `PublicLayout`, `AuthLayout`, and `AppLayout`.
+- **Sidebar navigation and ordering**: `resources/js/lib/admin-navigation.ts` defines
+  the canonical navigation order shared by the fixed desktop sidebar (`w-72`) and the
+  mobile overlay (`resources/js/components/admin-navigation.tsx`):
+    1. `Beranda` (`/admin`, `admin.dashboard`)
+    2. `Beranda Media` (`/admin/beranda-media`, `admin.homepage-media.index`)
+    3. `Pilar` (upcoming, `href: null`, non-interactive `Segera` badge)
+    4. `Divisi` (`/admin/divisi`, `admin.divisions.index`)
+    5. `Anggota` (`/admin/anggota`, `admin.members.index`)
+    6. `Berita` (`/admin/berita`, `admin.news.index`)
+    7. `Galeri` (`/admin/galeri`, `admin.gallery.index`)
+    8. `Dana OSIS` (upcoming, `href: null`, non-interactive `Segera` badge)
+- **Active navigation matching**: Centralized in `isAdminNavigationItemActive()` and
+  `activeAdminNavigationItem()` inside `resources/js/lib/admin-navigation.ts`. `/admin`
+  matches exactly so it never highlights on nested `/admin/*` pages; module routes
+  match both exact and nested paths (`path` or `path/*`) and expose `aria-current="page"`.
+  Upcoming `href: null` items never become active links.
+- **Mobile navigation overlay**: On viewports below `lg`, `AdminLayout` renders a
+  Radix `Sheet` (`resources/js/components/ui/sheet.tsx` with `showCloseButton={false}`
+  and an explicit `SheetClose` button) triggered by `[data-test="admin-mobile-menu-trigger"]`.
+  Radix handles focus trapping, Escape dismissal, background inerting, and focus
+  restoration back to the trigger; route changes also close the sheet.
+- **Topbar account menu**: Displays `auth.user` initials, name, and username in a Radix
+  `DropdownMenu` rendering `resources/js/components/user-menu-content.tsx`, which links
+  to account settings (`GET /settings/profile`, `profile.edit`) and performs logout via
+  an Inertia `POST /logout` (`logout`) button while flushing client cache.
+- **Dashboard statistics and latest content (`DashboardController@index`)**:
+    - **Counts**: Live database counts for `Division`, `Member` (single aggregate query
+      splitting `total`, `ikhwan` via `Gender::Male`, and `akhwat` via `Gender::Female`),
+      `NewsArticle`, and `GalleryItem`. Zero counts return `0` across all fields.
+    - **Latest content (5-record limit)**:
+        - `latestNews`: top 5 `NewsArticle` rows ordered by `published_date DESC`, `id DESC`,
+          exposing only `id`, `title`, `slug`, `published_date`, `published_date_label`,
+          `image_url`, and public `url` (never `image_path` or `content`).
+        - `latestMembers`: top 5 `Member` rows with eager-loaded `division:id,name` ordered
+          by `created_at DESC`, `id DESC`, exposing only `id`, `name`, `gender_label`,
+          `division_name`, and `photo_url` (never `photo_path`, `vision_mission`, or `division_id`).
+        - `latestGallery`: top 5 `GalleryItem` rows ordered by `created_at DESC`, `id DESC`,
+          exposing only `id`, `title`, and `image_url` (never `image_path` or `description`).
+    - **Query & privacy boundaries**: Bounded to 8 database queries per request (no N+1),
+      uses model public URL accessors with placeholder fallbacks, and never exposes
+      `FinanceTransaction` data.
+- **Quick actions and temporary module landing placeholders**:
+    - The five dashboard quick actions link directly via Wayfinder helpers to the
+      registered routes: `Tambah Divisi Baru` (`admin.divisions.index`), `Tambah Anggota Baru`
+      (`admin.members.index`), `Publikasikan Berita` (`admin.news.index`), `Unggah Galeri`
+      (`admin.gallery.index`), and `Ganti Foto Hero & Banner Beranda` (`admin.homepage-media.index`).
+    - Until their CRUD issues ship, those five routes are served by the single reusable
+      `App\Http\Controllers\Admin\ModulePlaceholderController` and
+      `resources/js/pages/admin/module-placeholder.tsx`, which inform the administrator that
+      the module is not yet available without exposing forms or mutations.
+    - Full CRUD functionality remains scheduled for future issues: Divisi (#33), Anggota
+      (#34), Berita (#35), Galeri (#36), Pilar (#37), Beranda Media (#38), and Dana OSIS (#39).
+
+## Admin shell and dashboard
+
+- **Dedicated layout**: `resources/js/app.tsx` maps every `admin/*` Inertia page to
+  `resources/js/layouts/admin-layout.tsx` (`AdminLayout`), keeping the admin panel
+  separate from `PublicLayout`, `AuthLayout`, and `AppLayout`.
+- **Sidebar navigation and ordering**: `resources/js/lib/admin-navigation.ts` defines
+  the canonical navigation order shared by the fixed desktop sidebar (`w-72`) and the
+  mobile overlay (`resources/js/components/admin-navigation.tsx`):
+    1. `Beranda` (`/admin`, `admin.dashboard`)
+    2. `Beranda Media` (`/admin/beranda-media`, `admin.homepage-media.index`)
+    3. `Pilar` (upcoming, `href: null`, non-interactive `Segera` badge)
+    4. `Divisi` (`/admin/divisi`, `admin.divisions.index`)
+    5. `Anggota` (`/admin/anggota`, `admin.members.index`)
+    6. `Berita` (`/admin/berita`, `admin.news.index`)
+    7. `Galeri` (`/admin/galeri`, `admin.gallery.index`)
+    8. `Dana OSIS` (upcoming, `href: null`, non-interactive `Segera` badge)
+- **Active navigation matching**: Centralized in `isAdminNavigationItemActive()` and
+  `activeAdminNavigationItem()` inside `resources/js/lib/admin-navigation.ts`. `/admin`
+  matches exactly so it never highlights on nested `/admin/*` pages; module routes
+  match both exact and nested paths (`path` or `path/*`) and expose `aria-current="page"`.
+  Upcoming `href: null` items never become active links.
+- **Mobile navigation overlay**: On viewports below `lg`, `AdminLayout` renders a
+  Radix `Sheet` (`resources/js/components/ui/sheet.tsx` with `showCloseButton={false}`
+  and an explicit `SheetClose` button) triggered by `[data-test="admin-mobile-menu-trigger"]`.
+  Radix handles focus trapping, Escape dismissal, background inerting, and focus
+  restoration back to the trigger; route changes also close the sheet.
+- **Topbar account menu**: Displays `auth.user` initials, name, and username in a Radix
+  `DropdownMenu` rendering `resources/js/components/user-menu-content.tsx`, which links
+  to account settings (`GET /settings/profile`, `profile.edit`) and performs logout via
+  an Inertia `POST /logout` (`logout`) button while flushing client cache.
+- **Dashboard statistics and latest content (`DashboardController@index`)**:
+    - **Counts**: Live database counts for `Division`, `Member` (single aggregate query
+      splitting `total`, `ikhwan` via `Gender::Male`, and `akhwat` via `Gender::Female`),
+      `NewsArticle`, and `GalleryItem`. Zero counts return `0` across all fields.
+    - **Latest content (5-record limit)**:
+        - `latestNews`: top 5 `NewsArticle` rows ordered by `published_date DESC`, `id DESC`,
+          exposing only `id`, `title`, `slug`, `published_date`, `published_date_label`,
+          `image_url`, and public `url` (never `image_path` or `content`).
+        - `latestMembers`: top 5 `Member` rows with eager-loaded `division:id,name` ordered
+          by `created_at DESC`, `id DESC`, exposing only `id`, `name`, `gender_label`,
+          `division_name`, and `photo_url` (never `photo_path`, `vision_mission`, or `division_id`).
+        - `latestGallery`: top 5 `GalleryItem` rows ordered by `created_at DESC`, `id DESC`,
+          exposing only `id`, `title`, and `image_url` (never `image_path` or `description`).
+    - **Query & privacy boundaries**: Bounded to 8 database queries per request (no N+1),
+      uses model public URL accessors with placeholder fallbacks, and never exposes
+      `FinanceTransaction` data.
+- **Quick actions and temporary module landing placeholders**:
+    - The five dashboard quick actions link directly via Wayfinder helpers to the
+      registered routes: `Tambah Divisi Baru` (`admin.divisions.index`), `Tambah Anggota Baru`
+      (`admin.members.index`), `Publikasikan Berita` (`admin.news.index`), `Unggah Galeri`
+      (`admin.gallery.index`), and `Ganti Foto Hero & Banner Beranda` (`admin.homepage-media.index`).
+    - Until their CRUD issues ship, those five routes are served by the single reusable
+      `App\Http\Controllers\Admin\ModulePlaceholderController` and
+      `resources/js/pages/admin/module-placeholder.tsx`, which inform the administrator that
+      the module is not yet available without exposing forms or mutations.
+    - Full CRUD functionality remains scheduled for future issues: Divisi (#33), Anggota
+      (#34), Berita (#35), Galeri (#36), Pilar (#37), Beranda Media (#38), and Dana OSIS (#39).
 
 ## Administrator account settings
 
