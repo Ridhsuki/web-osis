@@ -1,0 +1,276 @@
+<?php
+
+use App\Actions\Media\ResolveImageUrl;
+use App\Actions\Search\BuildPublicSearchIndex;
+use App\Enums\Gender;
+use App\Models\Division;
+use App\Models\FinanceTransaction;
+use App\Models\GalleryItem;
+use App\Models\Member;
+use App\Models\NewsArticle;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+
+test('public routes share empty search index groups when database has no records', function () {
+    $publicUrls = [
+        route('home'),
+        route('divisions.index'),
+        route('members.index'),
+        route('news.index'),
+        route('gallery.index'),
+    ];
+
+    foreach ($publicUrls as $url) {
+        $this->get($url)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('publicSearch.divisions', [])
+                ->where('publicSearch.members', [])
+                ->where('publicSearch.news', []),
+            );
+    }
+});
+
+test('public search index includes full ordered datasets, exact navigation urls, and excludes sensitive data', function () {
+    Storage::fake('public');
+
+    $admin = User::factory()->create([
+        'name' => 'Rahasia Pengelola',
+        'username' => 'adminrahasia',
+        'email' => 'admin-rahasia@example.test',
+    ]);
+
+    FinanceTransaction::factory()->create([
+        'description' => 'Transaksi Kas Rahasia',
+        'category' => 'Kategori Rahasia',
+    ]);
+
+    $divisionSecond = Division::factory()->create([
+        'name' => 'Divisi Kedua',
+        'sort_order' => 2,
+    ]);
+    $divisionFirst = Division::factory()->create([
+        'name' => 'Divisi Pertama',
+        'sort_order' => 1,
+    ]);
+    Division::factory()->count(4)->create([
+        'sort_order' => 3,
+    ]);
+
+    Storage::disk('public')->put('osis/members/rayyan.jpg', 'image-bytes');
+
+    $memberWithPhoto = Member::factory()->create([
+        'division_id' => $divisionFirst->id,
+        'name' => 'Rayyan Al-Fatih',
+        'gender' => Gender::Male,
+        'photo_path' => 'osis/members/rayyan.jpg',
+        'vision_mission' => 'Visi rahasia panjang anggota yang tidak perlu dikirim ke index',
+    ]);
+
+    $memberMissingPhoto = Member::factory()->create([
+        'division_id' => $divisionSecond->id,
+        'name' => 'Aisyah Azzahra',
+        'gender' => Gender::Female,
+        'photo_path' => 'osis/members/missing.jpg',
+        'vision_mission' => 'Misi anggota akhwat',
+    ]);
+
+    Member::factory()->count(4)->create([
+        'division_id' => $divisionFirst->id,
+    ]);
+
+    $olderNews = NewsArticle::factory()->create([
+        'title' => 'Berita Lama OSIS',
+        'slug' => 'berita-lama-osis',
+        'content' => 'Isi berita lengkap rahasia panjang yang tidak perlu masuk index pencarian',
+        'image_path' => 'osis/news/lama.jpg',
+        'published_date' => '2026-01-10',
+    ]);
+
+    $newerNews = NewsArticle::factory()->create([
+        'title' => 'Berita Terbaru OSIS',
+        'slug' => 'berita-terbaru-osis',
+        'content' => 'Konten artikel terbaru lengkap',
+        'image_path' => 'osis/news/terbaru.jpg',
+        'published_date' => '2026-02-20',
+    ]);
+
+    NewsArticle::factory()->count(4)->create([
+        'published_date' => '2026-01-15',
+    ]);
+
+    GalleryItem::factory()->create();
+
+    $publicUrls = [
+        route('home'),
+        route('divisions.index'),
+        route('members.index'),
+        route('news.index'),
+        route('news.show', $newerNews),
+        route('gallery.index'),
+    ];
+
+    foreach ($publicUrls as $url) {
+        $response = $this->get($url)->assertOk();
+
+        $response->assertInertia(fn (Assert $page) => $page
+            ->has('publicSearch.divisions', 6)
+            ->has('publicSearch.members', 6)
+            ->has('publicSearch.news', 6)
+            ->where('publicSearch.divisions.0.id', $divisionFirst->id)
+            ->where('publicSearch.divisions.0.name', 'Divisi Pertama')
+            ->where('publicSearch.divisions.0.url', '/divisi#divisi-'.$divisionFirst->id)
+            ->where('publicSearch.divisions.1.id', $divisionSecond->id)
+            ->has('publicSearch.divisions.0', fn (Assert $item) => $item
+                ->hasAll(['id', 'name', 'url'])
+                ->missing('sort_order')
+                ->missing('name_key')
+                ->missing('created_at')
+                ->missing('updated_at'),
+            )
+            ->where('publicSearch.members.0.id', $memberWithPhoto->id)
+            ->where('publicSearch.members.0.name', 'Rayyan Al-Fatih')
+            ->where('publicSearch.members.0.gender_label', 'Ikhwan')
+            ->where('publicSearch.members.0.photo_url', Storage::disk('public')->url('osis/members/rayyan.jpg'))
+            ->where('publicSearch.members.0.url', '/anggota?q=Rayyan%20Al-Fatih')
+            ->where('publicSearch.members.1.id', $memberMissingPhoto->id)
+            ->where('publicSearch.members.1.gender_label', 'Akhwat')
+            ->where('publicSearch.members.1.photo_url', asset(ResolveImageUrl::PLACEHOLDER_PATH))
+            ->has('publicSearch.members.0', fn (Assert $item) => $item
+                ->hasAll(['id', 'name', 'gender_label', 'photo_url', 'url'])
+                ->missing('photo_path')
+                ->missing('vision_mission')
+                ->missing('gender')
+                ->missing('division_id')
+                ->missing('created_at')
+                ->missing('updated_at'),
+            )
+            ->where('publicSearch.news.0.id', $newerNews->id)
+            ->where('publicSearch.news.0.title', 'Berita Terbaru OSIS')
+            ->where('publicSearch.news.0.slug', 'berita-terbaru-osis')
+            ->where('publicSearch.news.0.url', '/berita/berita-terbaru-osis')
+            ->where('publicSearch.news.5.id', $olderNews->id)
+            ->has('publicSearch.news.0', fn (Assert $item) => $item
+                ->hasAll(['id', 'title', 'slug', 'url'])
+                ->missing('content')
+                ->missing('image_path')
+                ->missing('published_date')
+                ->missing('created_at')
+                ->missing('updated_at'),
+            ),
+        );
+
+        $serializedSearch = json_encode(
+            $response->viewData('page')['props']['publicSearch'],
+            JSON_UNESCAPED_UNICODE,
+        );
+
+        expect($serializedSearch)
+            ->not->toContain('osis/members/rayyan.jpg')
+            ->not->toContain('osis/news/lama.jpg')
+            ->not->toContain('Visi rahasia panjang anggota')
+            ->not->toContain('Isi berita lengkap rahasia panjang')
+            ->not->toContain('Transaksi Kas Rahasia')
+            ->not->toContain($admin->email)
+            ->not->toContain($admin->username);
+    }
+});
+
+test('public search index is not shared or queried on auth, admin, or settings pages', function () {
+    $user = User::factory()->create();
+    $division = Division::factory()->create();
+    Member::factory()->create(['division_id' => $division->id]);
+    NewsArticle::factory()->create();
+
+    $assertNoSearchQueries = function (callable $request): void {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $response = $request();
+
+        $queries = collect(DB::getQueryLog())->pluck('query')->implode("\n");
+        DB::disableQueryLog();
+
+        expect(strtolower($queries))
+            ->not->toContain('divisions')
+            ->not->toContain('members')
+            ->not->toContain('news_articles');
+
+        $response->assertInertia(fn (Assert $page) => $page->missing('publicSearch'));
+    };
+
+    $assertNoSearchQueries(fn () => $this->get(route('login'))->assertOk());
+
+    $this->actingAs($user);
+
+    $assertNoSearchQueries(fn () => $this->get(route('admin.dashboard'))->assertOk());
+    $assertNoSearchQueries(fn () => $this->get(route('profile.edit'))->assertOk());
+});
+
+test('search index builder executes a single query regardless of dataset size', function () {
+    $measureBuilder = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        app(BuildPublicSearchIndex::class)->handle();
+
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        return count($queries);
+    };
+
+    $division = Division::factory()->create();
+    Member::factory()->count(2)->create(['division_id' => $division->id]);
+    NewsArticle::factory()->count(2)->create();
+
+    $smallQueries = $measureBuilder();
+
+    Division::factory()->count(5)->create();
+    Member::factory()->count(20)->create(['division_id' => $division->id]);
+    NewsArticle::factory()->count(15)->create();
+
+    $largeQueries = $measureBuilder();
+
+    expect($smallQueries)->toBe(1)
+        ->and($largeQueries)->toBe(1);
+});
+
+test('navbar search, matching helper, and division anchors keep required contracts', function () {
+    $navbar = file_get_contents(resource_path('js/components/public-navbar.tsx'));
+    $results = file_get_contents(resource_path('js/components/public-search-results.tsx'));
+    $helper = file_get_contents(resource_path('js/lib/public-search.ts'));
+    $divisionsPage = file_get_contents(resource_path('js/pages/divisions.tsx'));
+
+    expect($helper)
+        ->toContain('divisions: 3')
+        ->toContain('members: 4')
+        ->toContain('news: 3')
+        ->toContain('query.trim().toLowerCase()')
+        ->toContain('Tidak ditemukan hasil untuk');
+
+    expect($results)
+        ->toContain('Tidak ditemukan hasil untuk')
+        ->toContain('Divisi')
+        ->toContain('Anggota')
+        ->toContain('Berita')
+        ->toContain('<ul')
+        ->toContain('aria-labelledby=');
+
+    expect($navbar)
+        ->toContain('filterPublicSearchIndex')
+        ->toContain('formatSearchAnnouncement')
+        ->toContain('aria-live="polite"')
+        ->toContain('aria-label="Cari anggota, divisi, atau berita"')
+        ->toContain('aria-label="Buka pencarian"')
+        ->toContain('aria-label="Tutup pencarian"')
+        ->toContain('id="public-mobile-search-dialog"')
+        ->toContain('mobileSearchTriggerRef.current.focus()')
+        ->toContain("event.key !== 'Escape'");
+
+    expect($divisionsPage)
+        ->toContain('id={`divisi-${division.id}`}')
+        ->toContain('scroll-mt-24');
+});

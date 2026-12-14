@@ -62,8 +62,9 @@ export default function Divisions({ divisions }: DivisionsProps) {
                                         delay={divisionIndex * 80}
                                     >
                                         <section
+                                            id={`divisi-${division.id}`}
                                             aria-labelledby={headingId}
-                                            className="rounded-2xl border border-slate-200/80 bg-surface p-4 sm:rounded-[2rem] sm:p-8"
+                                            className="scroll-mt-24 rounded-2xl border border-slate-200/80 bg-surface p-4 sm:rounded-[2rem] sm:p-8"
                                         >
                                             <div className="mb-4 flex flex-col justify-between gap-3 border-b border-slate-200/70 pb-4 sm:mb-6 sm:flex-row sm:items-center sm:gap-4 sm:pb-6">
                                                 <div className="flex items-start gap-3 sm:items-center sm:gap-4">
