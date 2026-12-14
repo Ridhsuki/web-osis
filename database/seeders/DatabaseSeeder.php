@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             UserSeeder::class,
+            HomepageSlotSeeder::class,
         ]);
 
         if (DemoContentSeeder::shouldSeed()) {

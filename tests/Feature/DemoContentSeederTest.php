@@ -48,7 +48,7 @@ function runInEnvironment(string $environment, callable $callback): void
     }
 }
 
-function assertAllDomainTablesEmpty(): void
+function assertOnlyStructuralHomepageSlotsExist(): void
 {
     expect(Division::query()->count())->toBe(0)
         ->and(Member::query()->count())->toBe(0)
@@ -56,7 +56,10 @@ function assertAllDomainTablesEmpty(): void
         ->and(GalleryItem::query()->count())->toBe(0)
         ->and(Pillar::query()->count())->toBe(0)
         ->and(HomepageMedia::query()->count())->toBe(0)
-        ->and(HomepageSlot::query()->count())->toBe(0)
+        ->and(HomepageSlot::query()->count())->toBe(2)
+        ->and(HomepageSlot::query()->where('slot', HomepagePosition::Hero)->count())->toBe(1)
+        ->and(HomepageSlot::query()->where('slot', HomepagePosition::Banner)->count())->toBe(1)
+        ->and(HomepageSlot::query()->whereNotNull('homepage_media_id')->count())->toBe(0)
         ->and(FinanceTransaction::query()->count())->toBe(0)
         ->and(User::query()->count())->toBe(0);
 }
@@ -186,15 +189,14 @@ it('allows seeding in development environment when explicit flag is unset', func
         ->and(User::query()->count())->toBe(0);
 });
 
-it('seeds no content and no accounts in production even if demo flag is enabled', function () {
+it('seeds only structural homepage slots and no demo content or accounts in production even if demo flag is enabled', function () {
     Storage::fake('public');
     config(['seeding.demo' => true]);
 
     runInEnvironment('production', function (): void {
-        $this->seed(DatabaseSeeder::class);
-        $this->seed(DemoContentSeeder::class);
-
         foreach ([
+            DatabaseSeeder::class,
+            DemoContentSeeder::class,
             DivisionSeeder::class,
             MemberSeeder::class,
             NewsArticleSeeder::class,
@@ -204,15 +206,19 @@ it('seeds no content and no accounts in production even if demo flag is enabled'
             HomepageSlotSeeder::class,
             FinanceTransactionSeeder::class,
         ] as $seederClass) {
-            $this->seed($seederClass);
+            $this->artisan('db:seed', [
+                '--class' => $seederClass,
+                '--force' => true,
+                '--no-interaction' => true,
+            ])->assertSuccessful();
         }
     });
 
-    assertAllDomainTablesEmpty();
+    assertOnlyStructuralHomepageSlotsExist();
     expect(Storage::disk('public')->allFiles())->toBeEmpty();
 });
 
-it('seeds no content when demo seeding is explicitly disabled locally or omitted in testing', function () {
+it('seeds only structural homepage slots when demo seeding is explicitly disabled locally or omitted in testing', function () {
     Storage::fake('public');
 
     config(['seeding.demo' => false]);
@@ -221,13 +227,13 @@ it('seeds no content when demo seeding is explicitly disabled locally or omitted
         $this->seed(DemoContentSeeder::class);
     });
 
-    assertAllDomainTablesEmpty();
+    assertOnlyStructuralHomepageSlotsExist();
 
     config(['seeding.demo' => null]);
     $this->seed(DatabaseSeeder::class);
     $this->seed(DemoContentSeeder::class);
 
-    assertAllDomainTablesEmpty();
+    assertOnlyStructuralHomepageSlotsExist();
 });
 
 it('seeds demo content in non-production environments when explicitly enabled and preserves UserSeeder', function () {
