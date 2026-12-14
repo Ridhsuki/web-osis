@@ -112,11 +112,11 @@ for the Dana OSIS admin feature (Issue #39).
   categories from the other transaction type, and invalid transaction types. The
   constructor accepts the selected `TransactionType` case, its string value, or raw
   request input:
-  ```php
-  'transaction_type' => ['required', Rule::enum(TransactionType::class)],
-  'category' => ['required', 'string', new FinanceCategory($this->input('transaction_type'))],
-  ```
-  Validation messages live under the `osis.finance.*` keys in `lang/id/osis.php`.
+    ```php
+    'transaction_type' => ['required', Rule::enum(TransactionType::class)],
+    'category' => ['required', 'string', new FinanceCategory($this->input('transaction_type'))],
+    ```
+    Validation messages live under the `osis.finance.*` keys in `lang/id/osis.php`.
 - **Summary query**: `App\Actions\Finance\FinanceSummary::handle()` returns
   `array{income: int, expense: int, balance: int, is_negative: bool}`. Totals come from
   one portable SQL aggregate (`SUM(CASE WHEN transaction_type = ? ... END)`) compatible
