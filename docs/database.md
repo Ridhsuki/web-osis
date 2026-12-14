@@ -102,7 +102,7 @@ Eloquent backed-enum casts and Laravel `Rule::enum(...)` validation reject inval
 - Indexed `string` columns stay at or below 191 characters (`divisions.name`, `divisions.name_key`, `news_articles.slug`, `members.name`, `finance_transactions.category`) so composite and unique indexes remain within InnoDB index key limits across MariaDB 10.4 and MySQL 8.4.
 - Uniqueness semantics do not depend on database collation because every unique string column is normalized at the application layer before persistence:
     - `User` trims and lowercases `username` and `email` (storing blank emails as `null`) in model mutators, `ProfileUpdateRequest`, and `UserSeeder`, backed by unique database indexes.
-    - `NewsArticle` normalizes `slug` to lowercase/trimmed on assignment, backed by a unique index.
+    - `NewsArticle` uses `App\Concerns\GeneratesUniqueSlug` to transliterate Indonesian titles and generate deterministic collision-safe slugs (`-2`, `-3`, ...) on create when no explicit slug is supplied, keeps existing slugs stable on update unless explicitly regenerated, normalizes `slug` to lowercase/trimmed on assignment, and binds `/berita/{slug}` routes by `slug`, backed by a unique index.
     - `Division` preserves trimmed user-entered casing in `name` while storing a separate non-fillable, hidden `name_key` column (`string(191)`) with a unique index. `Division::normalizeNameKey()` derives `name_key` deterministically via `Str::lower(trim($name))` on assignment and inside a `saving` model hook whenever `name` is set or updated. Because `name_key` is always lowercase and trimmed, SQLite (`BINARY` comparison) and MySQL/MariaDB (`utf8mb4_unicode_ci`) enforce identical case-insensitive uniqueness without relying on database collation, generated columns, or functional indexes, while keeping the display value in `name` untouched.
     - `HomepageSlot` enforces lowercase enum values (`hero`, `banner`) with a unique index on `slot`.
 
@@ -119,7 +119,7 @@ Eloquent backed-enum casts and Laravel `Rule::enum(...)` validation reject inval
 
 ### Deferred behavior
 
-Automatic news slug generation/route binding, homepage slot activation/fallbacks, and finance category validation/SQL summary actions are intentionally deferred to subsequent tasks and are not part of the base schema layer.
+Homepage slot activation/fallbacks and finance category validation/SQL summary actions are intentionally deferred to subsequent tasks and are not part of the base schema layer.
 
 ## Tests
 
