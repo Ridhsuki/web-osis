@@ -172,10 +172,102 @@ reduced-motion aware.
   The shared dialog close label is localized to `Tutup`.
 
 `PublicMember` is defined in `resources/js/types/member.ts` and re-exported from
-`resources/js/types`. Issue #27 should reuse the same payload type, `MemberCard`
-with the default `grid` variant, and `MemberDetailModal` with a single selected
-member state and the clicked card as `returnFocusTo`; it must not duplicate the
-card or modal markup.
+`resources/js/types`. Issue #27 reuses the same payload type, `MemberCard` with the
+default `grid` variant, and `MemberDetailModal` with a single selected member state
+and the clicked card as `returnFocusTo`; it does not duplicate the card or modal
+markup.
+
+## Anggota page
+
+`GET /anggota` (route name `members.index`) is served by `MemberController`, which
+renders the `members` Inertia page inside `PublicLayout`. The controller queries
+the domain tables directly and adds no service or repository layer.
+
+### Filters and search
+
+All filtering happens in SQL. The supported query parameters are:
+
+| Parameter     | Meaning                                                                                   |
+| ------------- | ----------------------------------------------------------------------------------------- |
+| `division_id` | Existing division ID; invalid, zero, negative, or arrays are ignored                      |
+| `gender`      | `male` (`Ikhwan`) or `female` (`Akhwat`); other values are ignored                        |
+| `q`           | Trimmed search over `members.name` and `members.vision_mission`, capped at 100 characters |
+| `page`        | Pagination page                                                                           |
+
+Division, gender, and search combine with AND semantics. The search's name and
+vision/mission conditions stay grouped in their own OR clause. User wildcards `%`,
+`_`, and the explicit escape character `!` are escaped, and the query uses
+`LIKE ? ESCAPE '!'` with bound parameters so the three values match literally on
+SQLite, MySQL, and MariaDB. Search normalizes the term to lowercase and compares it
+against `LOWER(...)` so matching is case-insensitive on every engine.
+
+Invalid filter values are ignored instead of rejected: the page still renders, the
+invalid value never becomes an active filter, and it is not forwarded to pagination
+links. Only normalized `division_id`, `gender`, and `q` values are appended to the
+paginator.
+
+The page returns the normalized active filters in `filters`
+(`{ division_id: number | null, gender: 'male' | 'female' | null, q: string | null }`),
+so the UI always reflects the filters the server actually applied.
+
+### Payload and pagination
+
+| Prop            | Shape                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| `members`       | `PublicMember[]` for the current page, ordered by `id` (prototype seed order)                            |
+| `divisions`     | `{ id, name }[]` ordered by `sort_order`, then `id`                                                      |
+| `filters`       | `{ division_id, gender, q }` normalized values                                                           |
+| `pagination`    | `{ current_page, last_page, per_page, total, from, to, links }` where links are `{ label, url, active }` |
+| `total_members` | Unfiltered member count used by the "Semua" pill and the empty-state branch                              |
+
+The directory paginates at 12 members per page, the four-column grid times three
+rows. `pagination.total` is the filtered total, so the result count reflects the
+current filters rather than only the rendered page. A `page` value beyond the last
+page redirects to the last valid page with the normalized filters preserved instead
+of rendering a misleading empty state. `Member::query()->with('division:id,name')`
+eager loads the division and the member query selects only the public columns, so
+the query count stays constant as the directory grows.
+
+The payload reuses the `PublicMember` shape from `/divisi`, including `photo_url`,
+`gender_label`, `division_name`, and `registered_at_label`. `photo_path`, finance
+transactions, and administrator data are never exposed.
+
+### Interface behavior
+
+- The layout follows the prototype: the "Direktori Pengurus" eyebrow, the
+  "Profil Anggota Organisasi" heading, the search field, the division pill row
+  with the unfiltered "Semua (n)" count, the three-way gender switch
+  (Semua/Ikhwan/Akhwat), the four-column member card grid, and the filtered empty
+  state copy.
+- Filter pills and gender buttons are real buttons with `aria-pressed`. Clicking one
+  navigates with Inertia GET, preserves the other valid filters, drops `page`, and
+  updates only the canonical `/anggota` query string, so a copied URL reproduces
+  the same filtered results.
+- Search submits to the server after a short debounce and on form submit. The search
+  input has an accessible label, submits only when the normalized value changes, and
+  preserves the division and gender filters.
+- The result count reads "Menampilkan a–b dari n anggota" and is announced through
+  `aria-live="polite"`. Changing any filter resets pagination because the generated
+  query never includes an existing `page` value.
+- A "Reset Filter" control appears in the result row and in the filtered empty
+  state. Reset navigates to `/anggota` without filters or pagination.
+- Two empty states are distinguished: an empty database shows "Belum ada anggota
+  yang terdaftar", while filters without matches show "Tidak ada anggota yang
+  sesuai filter" plus the reset control.
+- Pagination renders previous/next and page pills from the normalized paginator
+  links. It only appears when there is more than one page.
+- `FadeUp` mirrors the prototype's entrance animation and respects reduced motion.
+  The grid switches from one column to two at `sm` and four at `lg`.
+
+### Prototype differences
+
+The local `front-end/` prototype filters an in-memory mock list, so it has no
+pagination and no result-count line. This implementation keeps the same visuals and
+interactions but paginates on the server at 12 members per page, adds the result
+count required by issue #27, and adds a reset control in the result row in addition
+to the prototype's empty-state reset. The prototype's custom page-enter animation is
+expressed with the existing `FadeUp` primitive, because the public design system does
+not define a separate page-enter animation.
 
 ## Reduced motion
 
