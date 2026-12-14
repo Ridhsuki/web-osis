@@ -4,12 +4,10 @@ use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 test('removed starter routes are unregistered and return expected responses', function () {
-    expect(Route::has('home'))->toBeFalse()
-        ->and(Route::has('dashboard'))->toBeFalse()
+    expect(Route::has('dashboard'))->toBeFalse()
         ->and(Route::has('appearance.edit'))->toBeFalse()
         ->and(Route::has('profile.destroy'))->toBeFalse();
 
-    $this->get('/')->assertNotFound();
     $this->get('/dashboard')->assertNotFound();
     $this->get('/settings/appearance')->assertNotFound();
 

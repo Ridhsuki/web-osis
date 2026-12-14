@@ -92,6 +92,35 @@ is no dark mode or appearance switching.
 - `PageHeading` (`components/page-heading.tsx`): page-level `h1` with optional
   description, eyebrow, and actions.
 
+## Beranda page
+
+`GET /` (route name `home`) is served by `HomeController`, which renders the
+`home` Inertia page inside `PublicLayout`. The controller reads the domain tables
+directly and does not add a repository layer.
+
+The public props are stable and deliberately small:
+
+| Prop              | Shape                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------ |
+| `media`           | `{ hero, banner }`, each `{ title, image_url, is_placeholder }` from `ResolveActiveHomepageMedia`      |
+| `statistics`      | `{ members, divisions }` database counts                                                               |
+| `pillars`         | `{ id, title, description, avatar_url }` ordered by `sort_order`, then `id`                            |
+| `divisions`       | `{ id, name, sort_order, members_count }` ordered by `sort_order`, then `id`                           |
+| `featuredMembers` | `{ id, name, gender, gender_label, photo_url, division_name }`, four oldest members (prototype rule)   |
+| `latestNews`      | `{ id, title, slug, excerpt, published_date, published_date_label, image_url }`, three newest articles |
+| `latestGallery`   | `{ id, title, description, image_url }`, four newest gallery items                                     |
+
+Ordering and limits are applied in SQL. Division member totals use `withCount`,
+featured members eager load only `division:id,name`, and every list is limited, so
+the query count stays constant as rows are added. Image payloads use the model URL
+accessors, which fall back to `public/images/image-placeholder.svg`; finance
+transactions and administrator data are never part of the payload.
+
+Each list section renders an Indonesian empty state, and empty hero or banner slots
+fall back to the local placeholder, so the page works on an empty database. The
+full Divisi, Anggota, Berita, and Galeri experiences remain in issues #26-#29; the
+homepage only links to their approved public paths.
+
 ## Reduced motion
 
 `FadeUp` checks `prefers-reduced-motion: reduce` before starting the observer and
