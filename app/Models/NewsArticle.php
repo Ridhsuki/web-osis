@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Concerns\ManagesImageFiles;
+use App\Enums\MediaDirectory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -17,10 +19,13 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable $published_date
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
+ * @property-read string $image_url
  */
 #[Fillable(['title', 'slug', 'content', 'image_path', 'published_date'])]
 class NewsArticle extends Model
 {
+    use ManagesImageFiles;
+
     /**
      * Get the attributes that should be cast.
      *
@@ -43,5 +48,31 @@ class NewsArticle extends Model
         return Attribute::make(
             set: fn (string $value): string => Str::lower(trim($value)),
         );
+    }
+
+    /**
+     * Get the database column storing the news article image path.
+     */
+    public function imagePathColumn(): string
+    {
+        return 'image_path';
+    }
+
+    /**
+     * Get the public disk media directory for news articles.
+     */
+    public static function mediaDirectory(): MediaDirectory
+    {
+        return MediaDirectory::News;
+    }
+
+    /**
+     * Get the public image URL or local placeholder fallback.
+     *
+     * @return Attribute<string, never>
+     */
+    protected function imageUrl(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->resolveImageUrl());
     }
 }

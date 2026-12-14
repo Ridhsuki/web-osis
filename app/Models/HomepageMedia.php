@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Concerns\ManagesImageFiles;
 use App\Enums\HomepagePosition;
+use App\Enums\MediaDirectory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,11 +19,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $image_path
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
+ * @property-read string $image_url
  * @property-read Collection<int, HomepageSlot> $slots
  */
 #[Fillable(['title', 'position', 'image_path'])]
 class HomepageMedia extends Model
 {
+    use ManagesImageFiles;
+
     /**
      * Get the attributes that should be cast.
      *
@@ -41,5 +47,31 @@ class HomepageMedia extends Model
     public function slots(): HasMany
     {
         return $this->hasMany(HomepageSlot::class);
+    }
+
+    /**
+     * Get the database column storing the homepage media image path.
+     */
+    public function imagePathColumn(): string
+    {
+        return 'image_path';
+    }
+
+    /**
+     * Get the public disk media directory for homepage media.
+     */
+    public static function mediaDirectory(): MediaDirectory
+    {
+        return MediaDirectory::Homepage;
+    }
+
+    /**
+     * Get the public image URL or local placeholder fallback.
+     *
+     * @return Attribute<string, never>
+     */
+    protected function imageUrl(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->resolveImageUrl());
     }
 }

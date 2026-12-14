@@ -204,6 +204,9 @@ return [
         'password' => 'kata sandi',
         'current_password' => 'kata sandi saat ini',
         'password_confirmation' => 'konfirmasi kata sandi',
+        'photo' => 'foto',
+        'image' => 'gambar',
+        'avatar' => 'avatar',
     ],
 
 ];

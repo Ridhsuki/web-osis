@@ -40,10 +40,38 @@ override `APP_TIMEZONE` in `.env` if a different deployment timezone is required
 ## Deployment considerations
 
 - `php artisan config:cache` bakes `APP_NAME`, `APP_LOCALE`, `APP_FALLBACK_LOCALE`,
-  `APP_FAKER_LOCALE`, and `APP_TIMEZONE` into the cached configuration. Rebuild the
-  config cache after changing any of these environment variables.
+  `APP_FAKER_LOCALE`, `APP_TIMEZONE`, and `APP_URL` into the cached configuration.
+  Rebuild the config cache after changing any of these environment variables.
 - Vite inlines `VITE_APP_NAME` at build time (`npm run build`). Rebuild frontend assets
   if `APP_NAME` or `VITE_APP_NAME` changes.
+- Run `php artisan storage:link` on each environment so `public/storage` points to
+  `storage/app/public`, and ensure the web server user can write to `storage/app/public`.
+- On shared hosting or zero-downtime releases, keep `storage/app/public` on persistent
+  storage outside ephemeral release directories so uploaded media survives deployments.
+
+## Media storage and image uploads
+
+Image uploads are upload-only (no external image URLs or base64 data URIs) and use
+Laravel's `public` disk (`storage/app/public`, served via `/storage`):
+
+- **Directory convention**: `App\Actions\Media\StoreImage` saves validated uploads under
+  `osis/{entity}/{uuid}.{ext}` using `App\Enums\MediaDirectory` (`members`, `news`,
+  `gallery`, `pillars`, `homepage`). Models persist only the relative storage path in
+  `Member.photo_path`, `NewsArticle.image_path`, `GalleryItem.image_path`,
+  `Pillar.avatar_path`, and `HomepageMedia.image_path`.
+- **Validation limits**: `App\Rules\ImageUploadRules` (`required()` / `optional()`)
+  accepts only raster `jpg`, `jpeg`, `png`, and `webp` uploads up to 5 MB (`5120` KB)
+  with dimensions between 1x1 and 8192x8192 pixels. SVG files, spoofed extensions,
+  and external URLs are rejected; `StoreImage` also verifies actual image headers via
+  `getimagesize()` before storing.
+- **Replacement and deletion**: Models using `App\Concerns\ManagesImageFiles` remove
+  previous or deleted files through `App\Actions\Media\DeleteImage` inside
+  `DB::afterCommit(...)`, and `StoreImage` registers `DB::afterRollBack(...)` cleanup
+  so failed transactions do not leave orphan files or delete live images.
+- **URL resolution and fallback**: `App\Actions\Media\ResolveImageUrl` (exposed via
+  model URL accessors such as `photo_url`, `image_url`, and `avatar_url`) returns
+  `Storage::disk('public')->url($path)` when the managed file exists on disk, or falls
+  back to the local asset `/images/image-placeholder.svg` when absent or missing.
 
 ## Admin area and authentication boundary
 
