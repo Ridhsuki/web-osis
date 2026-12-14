@@ -77,7 +77,7 @@ test('each quick action destination maps to a registered authenticated admin rou
 
     $expectedTargets = [
         'divisionsIndex.url()' => ['name' => 'admin.divisions.index', 'uri' => 'admin/divisi', 'component' => 'admin/divisions/index', 'key' => null],
-        'membersIndex.url()' => ['name' => 'admin.members.index', 'uri' => 'admin/anggota', 'component' => 'admin/module-placeholder', 'key' => 'members'],
+        'membersIndex.url()' => ['name' => 'admin.members.index', 'uri' => 'admin/anggota', 'component' => 'admin/members/index', 'key' => null],
         'newsIndex.url()' => ['name' => 'admin.news.index', 'uri' => 'admin/berita', 'component' => 'admin/module-placeholder', 'key' => 'news'],
         'galleryIndex.url()' => ['name' => 'admin.gallery.index', 'uri' => 'admin/galeri', 'component' => 'admin/module-placeholder', 'key' => 'gallery'],
         'homepageMediaIndex.url()' => ['name' => 'admin.homepage-media.index', 'uri' => 'admin/beranda-media', 'component' => 'admin/module-placeholder', 'key' => 'homepage-media'],

@@ -5,8 +5,12 @@ namespace App\Concerns;
 use App\Actions\Media\DeleteImage;
 use App\Actions\Media\ResolveImageUrl;
 use App\Enums\MediaDirectory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * @phpstan-require-extends Model
+ */
 trait ManagesImageFiles
 {
     /**
@@ -27,7 +31,7 @@ trait ManagesImageFiles
                 return;
             }
 
-            static::deleteImageAfterCommit($previousPath);
+            static::deleteImageAfterCommit($model, $column, $previousPath);
         });
 
         static::deleted(function (self $model): void {
@@ -38,7 +42,7 @@ trait ManagesImageFiles
                 return;
             }
 
-            static::deleteImageAfterCommit($path);
+            static::deleteImageAfterCommit($model, $column, $path);
         });
     }
 
@@ -63,11 +67,18 @@ trait ManagesImageFiles
     }
 
     /**
-     * Schedule deletion of a managed image file once the active transaction commits.
+     * Schedule deletion of a managed image file once the active transaction commits,
+     * provided no remaining record references the same path.
      */
-    protected static function deleteImageAfterCommit(string $path): void
+    protected static function deleteImageAfterCommit(Model $model, string $column, string $path): void
     {
-        $delete = static fn (): bool => app(DeleteImage::class)->handle($path);
+        $delete = static function () use ($model, $column, $path): bool {
+            if ($model->newQuery()->where($column, $path)->exists()) {
+                return false;
+            }
+
+            return app(DeleteImage::class)->handle($path);
+        };
 
         if (app()->bound('db.transactions')) {
             DB::afterCommit($delete);
