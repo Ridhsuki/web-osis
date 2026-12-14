@@ -139,7 +139,10 @@ for the Dana OSIS admin feature (Issue #39).
     - `POST /admin/divisi` (`admin.divisions.store`) → `App\Http\Controllers\Admin\DivisionController@store`
     - `PUT|PATCH /admin/divisi/{division}` (`admin.divisions.update`) → `App\Http\Controllers\Admin\DivisionController@update`
     - `DELETE /admin/divisi/{division}` (`admin.divisions.destroy`) → `App\Http\Controllers\Admin\DivisionController@destroy`
-    - `GET /admin/anggota` (`admin.members.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/anggota` (`admin.members.index`) → `App\Http\Controllers\Admin\MemberController@index`
+    - `POST /admin/anggota` (`admin.members.store`) → `App\Http\Controllers\Admin\MemberController@store`
+    - `PUT|PATCH /admin/anggota/{member}` (`admin.members.update`) → `App\Http\Controllers\Admin\MemberController@update`
+    - `DELETE /admin/anggota/{member}` (`admin.members.destroy`) → `App\Http\Controllers\Admin\MemberController@destroy`
     - `GET /admin/berita` (`admin.news.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
     - `GET /admin/galeri` (`admin.gallery.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
 - **Authentication**: Admin access is protected by Laravel's server-side session
@@ -258,14 +261,14 @@ for the Dana OSIS admin feature (Issue #39).
       registered routes: `Tambah Divisi Baru` (`admin.divisions.index`), `Tambah Anggota Baru`
       (`admin.members.index`), `Publikasikan Berita` (`admin.news.index`), `Unggah Galeri`
       (`admin.gallery.index`), and `Ganti Foto Hero & Banner Beranda` (`admin.homepage-media.index`).
-    - Until their CRUD issues ship, the remaining four routes are served by
+    - Until their CRUD issues ship, the remaining three routes are served by
       the single reusable `App\Http\Controllers\Admin\ModulePlaceholderController`
       and `resources/js/pages/admin/module-placeholder.tsx`, which inform the
       administrator that the module is not yet available without exposing forms
       or mutations.
     - Full CRUD functionality for remaining modules remains scheduled for future
-      issues: Anggota (#34), Berita (#35), Galeri (#36), Pilar (#37), Beranda
-      Media (#38), and Dana OSIS (#39).
+      issues: Berita (#35), Galeri (#36), Pilar (#37), Beranda Media (#38),
+      and Dana OSIS (#39).
 
 ## Admin Divisi CRUD
 
@@ -290,6 +293,54 @@ Authenticated administrators manage organizational divisions under `/admin/divis
   foreign-key `QueryException`), deletion is aborted with an actionable
   Indonesian validation error (`division`) and error flash toast, leaving all
   member records intact. Unrelated database exceptions are re-thrown.
+
+## Admin Anggota CRUD
+
+Authenticated administrators manage OSIS members under `/admin/anggota`:
+
+- **Controller & requests**: `App\Http\Controllers\Admin\MemberController`
+  provides `index`, `store`, `update`, and `destroy`, backed by
+  `App\Http\Requests\Admin\StoreMemberRequest` and
+  `App\Http\Requests\Admin\UpdateMemberRequest` (sharing validation via
+  `App\Concerns\MemberValidationRules` and query filtering via
+  `App\Concerns\FiltersMembers`).
+- **Listing, search, and division filter**:
+    - `index` renders `admin/members/index` (`resources/js/pages/admin/members/index.tsx`),
+      eager-loading `division:id,name` (`15` members per page, ordered newest
+      first) and exposing `photo_url` via `Member::photo_url` without exposing
+      internal `photo_path` strings.
+    - Server-side `q` (case-insensitive `LIKE` with escaped wildcards across
+      `members.name` and `members.vision_mission`, capped at 100 characters)
+      and `division_id` (validated against existing `divisions`) combine with
+      AND semantics and are preserved in pagination links and out-of-range page
+      redirects.
+- **Validation**:
+    - `name`: trimmed, `required`, `string`, `max:150`.
+    - `division_id`: `required`, `integer`, must exist in `divisions.id`.
+    - `gender`: `required`, valid `App\Enums\Gender` value (`male` or `female`,
+      displayed as `Ikhwan` or `Akhwat`).
+    - `vision_mission`: trimmed, `required`, `string`, `max:5000`.
+    - `photo_path`: optional uploaded raster image validated with
+      `App\Rules\ImageUploadRules::optional()` (`jpg`, `jpeg`, `png`, `webp`,
+      max 5 MB / 5120 KB, dimensions `1x1`–`8192x8192`, SVG and non-file string
+      URLs or base64 data URIs rejected).
+    - `remove_photo`: optional boolean flag on update to clear `photo_path`
+      without deleting the member record.
+- **Photo lifecycle & public disk storage**:
+    - Uploads are stored on Laravel's `public` disk (`storage/app/public`,
+      served from `/storage` via `php artisan storage:link`) under
+      `osis/members/{uuid}.{ext}` (`MediaDirectory::Members`) through
+      `App\Actions\Media\StoreImage`.
+    - Create, update, and delete persistence run inside `DB::transaction()`.
+      If a database write fails after upload, `StoreImage` (`DB::afterRollBack`)
+      and controller exception cleanup remove the newly uploaded file via
+      `App\Actions\Media\DeleteImage` so no orphan file remains.
+    - On update with a new upload, photo removal (`remove_photo=true`), or
+      member deletion, `App\Concerns\ManagesImageFiles` schedules
+      `DeleteImage` inside `DB::afterCommit()` only after verifying no other
+      record references the same path. Unchanged photos are preserved, and
+      missing/removed photos fall back to `/images/image-placeholder.svg` via
+      `App\Actions\Media\ResolveImageUrl`.
 
 ## Administrator account settings
 

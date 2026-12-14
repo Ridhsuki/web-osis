@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\FiltersMembers;
 use App\Enums\Gender;
 use App\Models\Division;
 use App\Models\Member;
@@ -9,17 +10,14 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class MemberController extends Controller
 {
+    use FiltersMembers;
+
     private const int PER_PAGE = 12;
-
-    private const int SEARCH_MAX_LENGTH = 100;
-
-    private const string LIKE_ESCAPE_CHARACTER = '!';
 
     /**
      * Render the public Anggota directory with server-side filters and search.
@@ -66,7 +64,7 @@ class MemberController extends Controller
             ->when(
                 $search !== null,
                 function (Builder $query) use ($search): void {
-                    $this->applySearch($query, $search);
+                    $this->applyMemberSearch($query, $search);
                 },
             )
             ->orderBy('members.id')
@@ -135,85 +133,11 @@ class MemberController extends Controller
     }
 
     /**
-     * Normalize an incoming division filter against the existing divisions.
-     *
-     * @param  Collection<int, Division>  $divisions
-     */
-    private function normalizedDivisionId(mixed $value, Collection $divisions): ?int
-    {
-        if (! is_string($value) && ! is_int($value)) {
-            return null;
-        }
-
-        $candidate = filter_var(
-            $value,
-            FILTER_VALIDATE_INT,
-            ['options' => ['min_range' => 1]],
-        );
-
-        if ($candidate === false) {
-            return null;
-        }
-
-        return $divisions->contains('id', $candidate) ? $candidate : null;
-    }
-
-    /**
      * Normalize an incoming gender filter, ignoring unsupported values.
      */
     private function normalizedGender(mixed $value): ?Gender
     {
         return is_string($value) ? Gender::tryFrom($value) : null;
-    }
-
-    /**
-     * Normalize an incoming search term, trimming and capping its length.
-     */
-    private function normalizedSearch(mixed $value): ?string
-    {
-        if (! is_string($value)) {
-            return null;
-        }
-
-        $trimmed = trim($value);
-
-        if ($trimmed === '') {
-            return null;
-        }
-
-        return mb_substr($trimmed, 0, self::SEARCH_MAX_LENGTH);
-    }
-
-    /**
-     * Apply the grouped name and vision/mission search conditions.
-     *
-     * @param  Builder<Member>  $query
-     */
-    private function applySearch(Builder $query, string $search): void
-    {
-        $term = '%'.$this->escapeLike(mb_strtolower($search, 'UTF-8')).'%';
-        $escape = self::LIKE_ESCAPE_CHARACTER;
-
-        $query->where(function (Builder $query) use ($term, $escape): void {
-            $query->whereRaw("LOWER(members.name) LIKE ? ESCAPE '{$escape}'", [$term])
-                ->orWhereRaw("LOWER(members.vision_mission) LIKE ? ESCAPE '{$escape}'", [$term]);
-        });
-    }
-
-    /**
-     * Escape user wildcards so LIKE treats them as literal characters.
-     */
-    private function escapeLike(string $value): string
-    {
-        return str_replace(
-            [self::LIKE_ESCAPE_CHARACTER, '%', '_'],
-            [
-                self::LIKE_ESCAPE_CHARACTER.self::LIKE_ESCAPE_CHARACTER,
-                self::LIKE_ESCAPE_CHARACTER.'%',
-                self::LIKE_ESCAPE_CHARACTER.'_',
-            ],
-            $value,
-        );
     }
 
     /**
