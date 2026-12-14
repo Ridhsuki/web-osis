@@ -118,8 +118,64 @@ transactions and administrator data are never part of the payload.
 
 Each list section renders an Indonesian empty state, and empty hero or banner slots
 fall back to the local placeholder, so the page works on an empty database. The
-full Divisi, Anggota, Berita, and Galeri experiences remain in issues #26-#29; the
-homepage only links to their approved public paths.
+full Divisi experience is implemented by issue #26. The Anggota, Berita, and
+Galeri pages remain in issues #27-#29; the homepage only links to their approved
+public paths.
+
+## Divisi page
+
+`GET /divisi` (route name `divisions.index`) is served by `DivisionController`,
+which renders the `divisions` Inertia page inside `PublicLayout`. The controller
+queries the domain tables directly and adds no service or repository layer.
+
+Ordering is deterministic and matches the prototype:
+
+- Divisions are ordered by `sort_order`, then `id` for ties.
+- Members are eager loaded per division and ordered by `id`, the prototype seed
+  order. The member query selects only `id`, `division_id`, `name`, `gender`,
+  `photo_path`, `vision_mission`, and `created_at`.
+
+The page payload is an explicit array:
+
+| Prop        | Shape                                                                                                                                                                  |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `divisions` | `{ id, name, sort_order, members }[]`, each member as `{ id, division_id, name, gender, gender_label, photo_url, vision_mission, division_name, registered_at_label }` |
+
+`gender` is the enum backing value (`male` or `female`) and `gender_label` is the
+Indonesian display label (`Ikhwan` or `Akhwat`). `photo_url` uses the public
+`Member::photo_url` accessor, so absent or missing files fall back to
+`/images/image-placeholder.svg`. The payload never includes `photo_path`, finance
+transactions, or administrator data. Members are eager loaded, so the query count
+stays constant as divisions and members grow.
+
+Each division renders as a section with its `sort_order` marker, member count, and
+member cards. A division without members renders the Indonesian empty state
+"Belum ada anggota terdaftar pada divisi ini.", and an empty database renders
+"Belum ada data divisi yang ditambahkan.". `FadeUp` keeps the entrance animation
+reduced-motion aware.
+
+### Reusable member components
+
+- `MemberCard` (`components/member-card.tsx`) accepts
+  `{ member: PublicMember, onSelect: (member, trigger) => void, variant?: 'compact' | 'grid', className? }`.
+  The default `grid` variant is the large directory card for issue #27. The
+  `compact` variant is the horizontal card used on `/divisi`. Both render a real
+  `<button type="button">` with `aria-haspopup="dialog"`, a meaningful image `alt`,
+  the Indonesian gender label, and no filter or search state. `onSelect` receives
+  the clicked button so the page can restore focus to it.
+- `MemberDetailModal` (`components/member-detail-modal.tsx`) accepts
+  `{ member: PublicMember | null, onClose, returnFocusTo? }` and renders the shared
+  Radix dialog. Radix supplies focus trapping and Escape to close. The page stores
+  the clicked card and passes it as `returnFocusTo`; `onCloseAutoFocus` returns
+  focus to that card because the dialog has no Radix trigger. The modal shows the
+  division, gender, name, full vision/mission text, photo, and registration date.
+  The shared dialog close label is localized to `Tutup`.
+
+`PublicMember` is defined in `resources/js/types/member.ts` and re-exported from
+`resources/js/types`. Issue #27 should reuse the same payload type, `MemberCard`
+with the default `grid` variant, and `MemberDetailModal` with a single selected
+member state and the clicked card as `returnFocusTo`; it must not duplicate the
+card or modal markup.
 
 ## Reduced motion
 
