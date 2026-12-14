@@ -333,6 +333,54 @@ is returned; when no other articles exist, the "Artikel Lainnya" section is omit
   public disk. `SmartImage` provides the client-side fallback and meaningful `alt`
   text.
 
+## Galeri page and lightbox
+
+`GET /galeri` (route name `gallery.index`) is served by `GalleryController`, which
+renders the `gallery/index` Inertia page inside `PublicLayout`.
+
+### Query, ordering, and pagination
+
+`GalleryController` queries `gallery_items` directly in SQL, ordering by `created_at`
+descending with `id` descending as a deterministic tie-breaker (using the
+`(created_at, id)` index). It paginates server-side at exactly 12 items per page via
+the `page` query parameter and selects only `id`, `title`, `image_path`, and
+`description`. Out-of-range `page` values redirect to the last valid page.
+
+Each item exposes `{ id, title, description, image_url, alt }` without exposing the
+internal `image_path` column or timestamps. Pagination controls render only when
+`last_page > 1`, using accessible `<Link>` controls, `aria-current="page"`, and
+previous/next links. An empty gallery renders the Indonesian empty state
+"Belum ada foto dokumentasi di galeri".
+
+### Image resolution and alt text
+
+- `image_url` resolves through `GalleryItem::image_url` (`ResolveImageUrl`), falling
+  back to `/images/image-placeholder.svg` when the image file is absent or missing
+  from the `public` disk.
+- Grid thumbnails render with `SmartImage` using `loading="lazy"`; the active
+  lightbox image uses `loading="eager"`.
+- `alt` is derived by normalizing `title` (`Str::squish($item->title)`), with a
+  fallback to `"Foto dokumentasi kegiatan OSIS"` if the title is blank.
+
+### Grid and lightbox behavior
+
+- **Responsive grid:** Mirrors the prototype (`1` column on mobile, `2` at `sm`, `3`
+  at `lg`) with `4:3` image cards and `FadeUp` entrance animations that respect
+  `prefers-reduced-motion`. Each thumbnail uses an overlay `<button type="button">`
+  with `aria-haspopup="dialog"` and an accessible name so no block-level elements are
+  nested inside a button.
+- **Accessible lightbox:** `GalleryLightbox` (`components/gallery-lightbox.tsx`) wraps
+  the shared Radix `Dialog` (`components/ui/dialog.tsx`). Radix provides focus
+  trapping (`Tab`/`Shift+Tab`), `Escape` to close, background inerting, and scroll
+  locking. Opening a thumbnail stores its button element and restores focus to that
+  exact button on close via `onCloseAutoFocus`.
+- **Previous/next and keyboard navigation:** Matches the prototype's wraparound
+  behavior across the items on the current paginated page (moving past the last item
+  wraps to the first, and moving before the first wraps to the last). When only one
+  item exists on the page, previous/next controls are omitted. `ArrowLeft` and
+  `ArrowRight` keys navigate between photos while the lightbox is open without
+  scrolling the page. Lightbox transitions respect `prefers-reduced-motion`.
+
 ## Reduced motion
 
 `FadeUp` checks `prefers-reduced-motion: reduce` before starting the observer and
