@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Enums\TransactionType;
 use Carbon\CarbonImmutable;
+use Database\Factories\FinanceTransactionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -20,6 +22,9 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['transaction_date', 'transaction_type', 'category', 'description', 'amount'])]
 class FinanceTransaction extends Model
 {
+    /** @use HasFactory<FinanceTransactionFactory> */
+    use HasFactory;
+
     /**
      * Get the attributes that should be cast.
      *

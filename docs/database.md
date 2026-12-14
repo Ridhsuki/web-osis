@@ -119,7 +119,7 @@ Eloquent backed-enum casts and Laravel `Rule::enum(...)` validation reject inval
 
 ### Deferred behavior
 
-Media upload actions, demo factories/seeders, automatic news slug generation/route binding, homepage slot activation/fallbacks, and finance category validation/SQL summary actions are intentionally deferred to subsequent tasks and are not part of the base schema layer.
+Automatic news slug generation/route binding, homepage slot activation/fallbacks, and finance category validation/SQL summary actions are intentionally deferred to subsequent tasks and are not part of the base schema layer.
 
 ## Tests
 
@@ -231,6 +231,30 @@ when the seeder runs.
 
 Do not leave plaintext seed credentials in persistent production configuration after
 initial provisioning.
+
+## Demo content seeding
+
+`DatabaseSeeder` conditionally calls `DemoContentSeeder` after `UserSeeder` to populate
+prototype-equivalent Indonesian sample data for local development:
+
+- **Counts seeded**: 4 divisions (`DivisionSeeder`), 8 members (`MemberSeeder`), 5 news
+  articles (`NewsArticleSeeder`), 6 gallery items (`GalleryItemSeeder`), 3 pillars
+  (`PillarSeeder`), 2 homepage media items (`HomepageMediaSeeder`), 2 homepage slots
+  (`HomepageSlotSeeder`), and 5 finance transactions (`FinanceTransactionSeeder`, totaling
+  4,950,000 income, 2,875,000 expense, and 2,075,000 balance).
+- **Local demo media**: Bundled raster JPEG placeholders in `database/seeders/assets/`
+  are copied into the `public` disk under `osis/{entity}/...` during seeding so all demo
+  images resolve locally without external network access.
+- **No accounts**: `DemoContentSeeder` and the per-entity seeders never create user or
+  administrator accounts.
+- **Environment guard**: `DemoContentSeeder::shouldSeed()` allows seeding automatically
+  only in `local` and `development` environments, honors an explicit `SEED_DEMO` flag
+  (`config('seeding.demo')`) in non-production environments, and always refuses to seed
+  when `app()->isProduction()` is true. All demo seeders are idempotent.
+
+Model factories for all eight domain models (`DivisionFactory`, `MemberFactory`,
+`NewsArticleFactory`, `GalleryItemFactory`, `PillarFactory`, `HomepageMediaFactory`,
+`HomepageSlotFactory`, and `FinanceTransactionFactory`) live in `database/factories/`.
 
 ## CI
 

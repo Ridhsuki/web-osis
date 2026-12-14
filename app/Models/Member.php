@@ -6,8 +6,10 @@ use App\Concerns\ManagesImageFiles;
 use App\Enums\Gender;
 use App\Enums\MediaDirectory;
 use Carbon\CarbonImmutable;
+use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -26,7 +28,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['division_id', 'name', 'gender', 'photo_path', 'vision_mission'])]
 class Member extends Model
 {
-    use ManagesImageFiles;
+    /** @use HasFactory<MemberFactory> */
+    use HasFactory, ManagesImageFiles;
 
     /**
      * Get the attributes that should be cast.
