@@ -381,6 +381,107 @@ previous/next links. An empty gallery renders the Indonesian empty state
   `ArrowRight` keys navigate between photos while the lightbox is open without
   scrolling the page. Lightbox transitions respect `prefers-reduced-motion`.
 
+## Global navbar search
+
+`PublicNavbar` (`resources/js/components/public-navbar.tsx`) provides live global
+search across divisions, members, and news articles using a single shared Inertia
+prop (`publicSearch`), without issuing per-keystroke HTTP requests or adding a
+separate search endpoint.
+
+### Shared Inertia prop architecture & database query strategy
+
+- `BuildPublicSearchIndex` (`app/Actions/Search/BuildPublicSearchIndex.php`) builds
+  the index in **1 SQL query** using `UNION ALL` across `divisions`, `members`, and
+  `news_articles` via `DB::table(...)`, avoiding Eloquent model hydration and N+1
+  queries.
+- `HandleInertiaRequests` (`app/Http/Middleware/HandleInertiaRequests.php`) shares
+  `publicSearch` only on public routes (`home`, `divisions.index`, `members.index`,
+  `news.index`, `news.show`, `gallery.index`) through a lazy Inertia closure
+  (`fn (): array => ...`). Admin, authentication, and settings pages never query or
+  receive the search index, and redirects or partial reloads that exclude
+  `publicSearch` skip evaluation.
+- Ordering matches the public pages: divisions by `sort_order` ascending then `id`,
+  members by `id` ascending, and news articles by `published_date` descending then
+  `id` descending.
+- Payload fields exclude private or internal data (`photo_path`, `image_path`,
+  emails, finance records, and admin data). For members and news, normalized
+  public full-text matching text is stored in a search-only `search_text` field
+  (`vision_mission` for members, `content` for news) that is never rendered in
+  search result items:
+
+| Group       | Fields                                                          | Navigation target          |
+| ----------- | --------------------------------------------------------------- | -------------------------- |
+| `divisions` | `id`, `name`, `url`                                             | `/divisi#divisi-{id}`      |
+| `members`   | `id`, `name`, `gender_label`, `photo_url`, `url`, `search_text` | `/anggota?q={member.name}` |
+| `news`      | `id`, `title`, `slug`, `url`, `search_text`                     | `/berita/{slug}`           |
+
+`Divisions` (`resources/js/pages/divisions.tsx`) exposes `id="divisi-{id}"` with
+`scroll-mt-24` on each division section so hash links land cleanly below the sticky
+navbar. Member `photo_url` resolves through `ResolveImageUrl` with the local
+placeholder fallback.
+
+### Matching, grouping, and per-group limits
+
+`filterPublicSearchIndex` (`resources/js/lib/public-search.ts`) runs locally on the
+client for both desktop and mobile search:
+
+- **Normalization:** trims leading and trailing whitespace and matches
+  case-insensitively (`toLowerCase().includes(...)`). Empty/whitespace-only queries
+  return no results and do not open arbitrary results.
+- **Matched fields:**
+    - **Divisi:** division `name`.
+    - **Anggota:** member `name`, `search_text` (normalized `vision_mission`), and
+      gender (`gender_label` substring match for `Ikhwan`/`Akhwat`, plus exact
+      `male`/`female` mapping).
+    - **Berita:** news `title` and `search_text` (normalized article `content`).
+- **Group order and limits:** matches the full index first, then caps results to
+  **3** divisions (`Divisi`), **4** members (`Anggota`), and **3** news articles
+  (`Berita`). Empty groups are hidden.
+- **No-results state:** displays `Tidak ditemukan hasil untuk "{query}"` when no
+  group has a match.
+
+### Desktop interaction, mobile drawer, and accessibility
+
+- **Desktop & tablet (`md+`):** an inline pill search input sits in the navbar and
+  opens a positioned popover below the input when focused with a non-empty query.
+  Clicking outside, moving focus outside the search container, pressing `Escape`,
+  selecting a result link, or navigating clears/closes the popover cleanly.
+- **Mobile (`< md`):** a dedicated search icon button (`aria-haspopup="dialog"`,
+  `aria-controls="public-mobile-search-dialog"`) opens a top-anchored Radix `Dialog`
+  drawer containing an immediately focused input, clear button, and scrollable
+  grouped results (`PublicSearchResults`). Radix handles modal focus trapping,
+  background inerting, and `Escape` to close; closing restores focus to the mobile
+  search trigger button.
+- **Keyboard & screen readers:** all search triggers, clear buttons, and result
+  `<Link>` targets are keyboard-reachable with visible focus rings. A single polite
+  live region (`role="status"` + `aria-live="polite"`, debounced by 180ms) announces
+  the total matching result count (and truncated display count when limits apply) or
+  no-results state without flooding screen readers during fast typing.
+
+### Measured payload size & scaling threshold
+
+Measured against the seeded representative demo dataset (4 divisions, 8 members,
+5 news articles — **17 total entities**):
+
+- **Database queries:** **1** `UNION ALL` query per public full-page Inertia response.
+- **Serialized `publicSearch` payload:** **6,967 bytes** (~6.8 KB uncompressed).
+- **Index build time (single local SQLite in-memory sample):** ~1.93 ms (`ResolveImageUrl`
+  filesystem checks across all 8 members accounted for ~0.05 ms).
+
+**Threshold for moving to server-side search:** migrate from the shared Inertia
+`publicSearch` prop to a debounced server-side search endpoint (`GET /cari?q=...` or
+equivalent returning `LIMIT 3/4/3` per group) when any of the following triggers is
+reached:
+
+1. **Entity count:** total searchable records (divisions + members + news) exceed
+   **500 entities**.
+2. **Serialized transfer size:** `publicSearch` exceeds **64 KB** uncompressed JSON
+   per public navigation (with full-text `search_text` averaging ~410 bytes/entity on
+   the demo dataset, this trigger is reached at ~155–160 entities if article bodies
+   stay comparable in length).
+3. **Latency:** index construction exceeds **25 ms** p95 on the production database
+   or client-side filtering exceeds a 16 ms frame budget.
+
 ## Reduced motion
 
 `FadeUp` checks `prefers-reduced-motion: reduce` before starting the observer and

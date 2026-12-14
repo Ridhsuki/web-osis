@@ -2,11 +2,26 @@
 
 namespace App\Http\Middleware;
 
+use App\Actions\Search\BuildPublicSearchIndex;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
+    /**
+     * Public route names that render inside PublicLayout and receive the shared search index.
+     *
+     * @var list<string>
+     */
+    private const array PUBLIC_SEARCH_ROUTES = [
+        'home',
+        'divisions.index',
+        'members.index',
+        'news.index',
+        'news.show',
+        'gallery.index',
+    ];
+
     /**
      * The root template that's loaded on the first page visit.
      *
@@ -37,7 +52,7 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
 
-        return [
+        $shared = [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
@@ -50,5 +65,19 @@ class HandleInertiaRequests extends Middleware
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
+
+        if ($this->shouldSharePublicSearch($request)) {
+            $shared['publicSearch'] = fn (): array => app(BuildPublicSearchIndex::class)->handle();
+        }
+
+        return $shared;
+    }
+
+    /**
+     * Determine whether the request targets a public page that renders PublicNavbar.
+     */
+    private function shouldSharePublicSearch(Request $request): bool
+    {
+        return $request->routeIs(self::PUBLIC_SEARCH_ROUTES);
     }
 }
