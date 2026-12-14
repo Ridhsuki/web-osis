@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\TransactionType;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * @property int $id
+ * @property CarbonImmutable $transaction_date
+ * @property TransactionType $transaction_type
+ * @property string $category
+ * @property string $description
+ * @property int $amount
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ */
+#[Fillable(['transaction_date', 'transaction_type', 'category', 'description', 'amount'])]
+class FinanceTransaction extends Model
+{
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'transaction_date' => 'date',
+            'transaction_type' => TransactionType::class,
+            'amount' => 'integer',
+        ];
+    }
+}

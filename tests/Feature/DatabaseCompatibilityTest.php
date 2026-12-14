@@ -102,9 +102,14 @@ it('backfills deterministic collision-safe usernames for existing users and remo
     ]);
 
     $originalDefault = config('database.default');
-    $migrationFiles = glob(database_path('migrations/*.php'));
-    sort($migrationFiles);
-    $usernameMigrationFile = array_pop($migrationFiles);
+    $allMigrationFiles = glob(database_path('migrations/*.php'));
+    sort($allMigrationFiles);
+    $usernameMigrationName = '2026_12_12_133315_update_users_table_for_username_authentication.php';
+    $usernameMigrationFile = database_path('migrations/'.$usernameMigrationName);
+    $migrationFiles = array_values(array_filter(
+        $allMigrationFiles,
+        fn (string $file): bool => basename($file) < $usernameMigrationName,
+    ));
 
     try {
         DB::setDefaultConnection('migration_sqlite');
