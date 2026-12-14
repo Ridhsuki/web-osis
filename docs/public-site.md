@@ -269,6 +269,70 @@ to the prototype's empty-state reset. The prototype's custom page-enter animatio
 expressed with the existing `FadeUp` primitive, because the public design system does
 not define a separate page-enter animation.
 
+## Berita pages
+
+The public news section is served by `NewsArticleController` inside `PublicLayout`
+across two routes:
+
+- `GET /berita` (`news.index`) renders `resources/js/pages/news/index.tsx`.
+- `GET /berita/{slug}` (`news.show`) renders `resources/js/pages/news/show.tsx`.
+
+### Index listing and pagination
+
+`NewsArticleController::index` queries `news_articles` directly in SQL, ordering by
+`published_date` descending with `id` descending as a deterministic tie-breaker. It
+paginates server-side at exactly 4 articles per page (`page` query parameter) and
+selects only the columns required to build the public card payload (`id`, `title`,
+`slug`, `content`, `image_path`, `published_date`).
+
+Each index card exposes `{ id, title, slug, excerpt, published_date, image_url }`.
+Excerpts are derived from plain-text `content` using `Str::limit(Str::squish(...), 180)`,
+so full article bodies and `image_path` are never returned in the index payload.
+Out-of-range `page` values redirect to the last valid page.
+
+Pagination controls render only when `last_page > 1`, using accessible `<Link>`
+controls, `aria-current="page"`, and previous/next navigation. An empty database
+renders the Indonesian empty state "Belum ada berita yang dipublikasikan".
+
+### Detail view and slug route binding
+
+`GET /berita/{slug}` reuses the `NewsArticle` slug route binding registered in
+`AppServiceProvider` (`Route::model('slug', NewsArticle::class)`) together with
+`NewsArticle::getRouteKeyName()` and `NewsArticle::resolveRouteBinding()` (which
+normalizes incoming slugs to lowercase and rejects non-string or empty values). Unknown
+slugs and numeric article IDs return Laravel's standard 404 response.
+
+The detail payload exposes `{ id, title, slug, content, published_date, image_url }`
+without `image_path`. The page renders a direct `<Link>` back to `/berita` ("Kembali
+ke Daftar Berita"), the cover image, title, publication date, plain-text body, and
+related articles.
+
+### Related articles
+
+`NewsArticle` has no category or tag columns, so related articles follow the prototype
+rule: select up to two of the newest other articles (`whereKeyNot($article->id)`),
+ordered by `published_date` descending and `id` descending. Related items use the same
+public card payload shape as the index. When only one other article exists, one item
+is returned; when no other articles exist, the "Artikel Lainnya" section is omitted.
+
+### Indonesian dates, plain-text body, and images
+
+- **Indonesian dates:** Laravel passes normalized `YYYY-MM-DD` strings for
+  `published_date`. `formatIndonesianDate` (`resources/js/lib/format-date.ts`) parses
+  date-only strings in UTC and formats them with `Intl.DateTimeFormat('id-ID', ...)`
+  (`day: 'numeric'`, `month: 'long'`, `year: 'numeric'`, `timeZone: 'UTC'`) across
+  index cards, the detail header, and related cards so client timezones never shift
+  dates.
+- **Plain-text body:** `article.content` is rendered directly as React text inside a
+  container with `whitespace-pre-line`. Line breaks and blank paragraphs are preserved
+  verbatim, and HTML-like strings such as `<script>` or `<strong>` render as literal
+  text without `dangerouslySetInnerHTML` or HTML parsing.
+- **Images:** Both index and detail payloads resolve `image_url` through
+  `NewsArticle::image_url` (`ResolveImageUrl`), falling back to
+  `/images/image-placeholder.svg` when `image_path` is absent or missing from the
+  public disk. `SmartImage` provides the client-side fallback and meaningful `alt`
+  text.
+
 ## Reduced motion
 
 `FadeUp` checks `prefers-reduced-motion: reduce` before starting the observer and
