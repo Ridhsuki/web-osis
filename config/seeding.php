@@ -22,7 +22,17 @@ if ($rawUsers === null || (is_string($rawUsers) && trim($rawUsers) === '')) {
     $invalid = true;
 }
 
+$rawDemo = env('SEED_DEMO');
+$demo = null;
+
+if (is_bool($rawDemo)) {
+    $demo = $rawDemo;
+} elseif (is_string($rawDemo) && trim($rawDemo) !== '') {
+    $demo = filter_var($rawDemo, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
+}
+
 return [
     'users' => $users,
     'invalid' => $invalid,
+    'demo' => $demo,
 ];

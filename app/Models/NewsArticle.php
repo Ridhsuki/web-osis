@@ -5,8 +5,10 @@ namespace App\Models;
 use App\Concerns\ManagesImageFiles;
 use App\Enums\MediaDirectory;
 use Carbon\CarbonImmutable;
+use Database\Factories\NewsArticleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -24,7 +26,8 @@ use Illuminate\Support\Str;
 #[Fillable(['title', 'slug', 'content', 'image_path', 'published_date'])]
 class NewsArticle extends Model
 {
-    use ManagesImageFiles;
+    /** @use HasFactory<NewsArticleFactory> */
+    use HasFactory, ManagesImageFiles;
 
     /**
      * Get the attributes that should be cast.

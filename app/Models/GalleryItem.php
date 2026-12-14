@@ -5,8 +5,10 @@ namespace App\Models;
 use App\Concerns\ManagesImageFiles;
 use App\Enums\MediaDirectory;
 use Carbon\CarbonImmutable;
+use Database\Factories\GalleryItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -21,7 +23,8 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['title', 'image_path', 'description'])]
 class GalleryItem extends Model
 {
-    use ManagesImageFiles;
+    /** @use HasFactory<GalleryItemFactory> */
+    use HasFactory, ManagesImageFiles;
 
     /**
      * Get the database column storing the gallery image path.

@@ -17,5 +17,11 @@ class DatabaseSeeder extends Seeder
         $this->call([
             UserSeeder::class,
         ]);
+
+        if (DemoContentSeeder::shouldSeed()) {
+            $this->call([
+                DemoContentSeeder::class,
+            ]);
+        }
     }
 }

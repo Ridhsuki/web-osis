@@ -5,8 +5,10 @@ namespace App\Models;
 use App\Concerns\ManagesImageFiles;
 use App\Enums\MediaDirectory;
 use Carbon\CarbonImmutable;
+use Database\Factories\PillarFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -22,7 +24,8 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['title', 'description', 'avatar_path', 'sort_order'])]
 class Pillar extends Model
 {
-    use ManagesImageFiles;
+    /** @use HasFactory<PillarFactory> */
+    use HasFactory, ManagesImageFiles;
 
     /**
      * Get the attributes that should be cast.
