@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\GeneratesUniqueSlug;
 use App\Concerns\ManagesImageFiles;
 use App\Enums\MediaDirectory;
 use Carbon\CarbonImmutable;
@@ -27,7 +28,73 @@ use Illuminate\Support\Str;
 class NewsArticle extends Model
 {
     /** @use HasFactory<NewsArticleFactory> */
-    use HasFactory, ManagesImageFiles;
+    use GeneratesUniqueSlug, HasFactory, ManagesImageFiles;
+
+    /**
+     * Automatically generate a unique slug on create when no explicit slug was provided.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $article): void {
+            $slug = $article->getAttribute('slug');
+
+            if (! is_string($slug) || trim($slug) === '') {
+                $article->setAttribute('slug', static::generateUniqueSlugFor(
+                    modelClass: static::class,
+                    title: (string) $article->getAttribute('title'),
+                ));
+            }
+        });
+    }
+
+    /**
+     * Explicitly regenerate a unique slug from the given or current title.
+     */
+    public function regenerateSlug(?string $title = null): static
+    {
+        $sourceTitle = $title ?? (string) $this->getAttribute('title');
+
+        $this->setAttribute('slug', static::generateUniqueSlugFor(
+            modelClass: static::class,
+            title: $sourceTitle,
+            ignoreId: $this->exists ? $this->getKey() : null,
+        ));
+
+        return $this;
+    }
+
+    /**
+     * Use the unique slug as the default route key for model binding.
+     */
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
+
+    /**
+     * Retrieve the model for a bound route value using normalized slug matching.
+     *
+     * @param  mixed  $value
+     * @param  string|null  $field
+     */
+    public function resolveRouteBinding($value, $field = null): ?Model
+    {
+        if (($field ?? $this->getRouteKeyName()) === 'slug') {
+            if (! is_string($value)) {
+                return null;
+            }
+
+            $normalized = Str::lower(trim($value));
+
+            if ($normalized === '') {
+                return null;
+            }
+
+            $value = $normalized;
+        }
+
+        return parent::resolveRouteBinding($value, $field);
+    }
 
     /**
      * Get the attributes that should be cast.
