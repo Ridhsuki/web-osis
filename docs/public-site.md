@@ -22,6 +22,7 @@ existing layouts.
 | `auth/`          | `AuthLayout`                  |
 | `settings/`      | `[AppLayout, SettingsLayout]` |
 | `admin/`         | `AppLayout`                   |
+| `errors/`        | `ErrorLayout`                 |
 | everything else  | `PublicLayout` (public pages) |
 
 New public pages in issues #25-#29 therefore inherit the shared layout by default.
@@ -481,6 +482,100 @@ reached:
    stay comparable in length).
 3. **Latency:** index construction exceeds **25 ms** p95 on the production database
    or client-side filtering exceeds a 16 ms frame budget.
+
+## Loading, empty, and error states
+
+Issue #31 adds the public loading, empty, and error behavior without changing the
+existing public page designs.
+
+### Empty-state audit
+
+The list empty states were introduced by issues #25-#29. Issue #31 reuses them and
+does not duplicate the markup.
+
+| Page       | Empty state                                                                                                                                                                       | Recovery                                  |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `/`        | "Pilar organisasi belum ditambahkan.", "Data divisi belum tersedia.", "Profil pengurus belum tersedia.", "Belum ada berita yang dipublikasikan.", "Belum ada dokumentasi galeri." | Section links to the matching public page |
+| `/divisi`  | "Belum ada data divisi yang ditambahkan." and "Belum ada anggota terdaftar pada divisi ini."                                                                                      | Navbar and footer navigation              |
+| `/anggota` | "Belum ada anggota yang terdaftar" for an empty database; "Tidak ada anggota yang sesuai filter" when filters have no match                                                       | "Reset Filter" clears the canonical query |
+| `/berita`  | "Belum ada berita yang dipublikasikan"                                                                                                                                            | Navbar and footer navigation              |
+| `/galeri`  | "Belum ada foto dokumentasi di galeri"                                                                                                                                            | Navbar and footer navigation              |
+
+The states use the same dashed border, slate icon, and Indonesian copy style. A
+search result without matches is distinguished from a failed request and from a
+loading state.
+
+### Error page architecture
+
+`resources/js/pages/errors/error.tsx` is one reusable page with a `status` prop. It
+renders the heading, description, and recovery action for `403`, `404`, `419`, and
+`500`, with a `500` fallback for an unexpected status. It follows the existing
+brand tokens, fonts, and focus-ring conventions; it has no animation and keeps
+`prefers-reduced-motion` neutral.
+
+`resources/js/layouts/error-layout.tsx` is a small dedicated shell: brand link,
+"Beranda" link, skip link, `<main id="main-content">`, and copyright line. It
+deliberately does not render `PublicNavbar`, `PublicFooter`, or the search index,
+because an error response may arrive with incomplete shared data or a failed
+database connection. The layout still works when no shared props are available.
+
+`bootstrap/app.php` registers `Inertia::handleExceptionsUsing()` from the installed
+Inertia v3 package. For `403`, `404`, `419`, and `500` HTML responses outside
+`admin/*`, `settings/*`, and `api/*`, it renders `errors/error` and copies the
+original status code onto the response. All other responses are left untouched:
+
+- `expectsJson()` requests keep Laravel's JSON error response.
+- Admin, settings, and API routes keep their native error handling.
+- Redirects such as the guest `/login` redirect are not rewritten.
+- `404` route-model binding failures, including unknown `/berita/{slug}` values,
+  use the same styled page.
+- The page never renders exception messages, stack traces, SQL, file paths, or
+  environment values. The response is built from the status code only.
+
+Direct browser navigation receives the Inertia root view with the error page
+component and the original status. Inertia XHR navigation receives the same
+component as a valid Inertia page response, also with the original status. Asset
+version and root view resolution come from the Inertia exception integration, not
+from the failing route.
+
+The `419` page explains that the session expired and offers "Muat Ulang Halaman"
+plus "Kembali ke Beranda". It does not redirect automatically, so no redirect loop
+is possible. The `500` page offers the same reload action.
+
+### Homepage loading strategy
+
+The homepage is not deferred. Profiling the seeded demo dataset (4 divisions, 8
+members, 5 news articles, 4 gallery items) produced:
+
+- **9 queries**, including the two homepage media slot queries.
+- **5,058 bytes** of serialized public props.
+- Under **2 ms** for every individual SQL query in the local SQLite sample.
+- Constant query counts as lists grow, covered by the existing bounded-query test.
+
+Hero and banner media, statistics, pillars, divisions, featured members, latest
+news, and latest gallery are all small, above-the-fold or near-fold reads. Adding
+`Inertia::defer` would add a second HTTP request and skeleton layout shift for no
+measurable gain, so issue #31 keeps the synchronous response. The Inertia
+navigation progress bar remains the only loading feedback for route changes, and
+local images keep their `SmartImage` placeholder fallback.
+
+### Search and filter processing
+
+- **Global navbar search** filters the shared `publicSearch` index in local
+  JavaScript. It keeps the existing immediate results and has no spinner or
+  network request.
+- **`/anggota` filters and search** use server-side Inertia navigation. While a
+  filter, search debounce, or reset navigation is in flight the page sets
+  `aria-busy` on the result region, dims the member grid, shows a small
+  "Memperbarui hasil..." indicator, and announces "Memperbarui daftar anggota."
+  through a polite live region. A pending-visit counter clears the state on
+  success, cancellation, or failure; failed HTTP or network requests announce
+  "Gagal memperbarui daftar anggota. Silakan coba lagi." Identical in-flight
+  queries are ignored, the search input keeps its value, and other filters are
+  preserved. Reset uses the same feedback and still navigates to `/anggota`
+  without filters or pagination.
+- **News and gallery pagination** are ordinary Inertia links. They rely on the
+  existing Inertia progress bar and do not add per-link spinners.
 
 ## Reduced motion
 

@@ -7,6 +7,8 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Inertia\ExceptionResponse;
+use Inertia\Inertia;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -33,4 +35,25 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        Inertia::handleExceptionsUsing(function (ExceptionResponse $response): ?ExceptionResponse {
+            if (! in_array($response->statusCode(), [403, 404, 419, 500], true)) {
+                return null;
+            }
+
+            $request = $response->request;
+
+            if ($request->expectsJson()) {
+                return null;
+            }
+
+            // Admin, settings, and API routes keep their native error handling.
+            if ($request->is('admin', 'admin/*', 'settings', 'settings/*', 'api', 'api/*')) {
+                return null;
+            }
+
+            return $response->render('errors/error', [
+                'status' => $response->statusCode(),
+            ]);
+        });
     })->create();

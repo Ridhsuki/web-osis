@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Filter, Search, Users } from 'lucide-react';
+import { Filter, Loader2, Search, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import FadeUp from '@/components/fade-up';
@@ -157,12 +157,41 @@ export default function Members({
         null,
     );
     const [searchTerm, setSearchTerm] = useState(filters.q ?? '');
+    const [isProcessing, setIsProcessing] = useState(false);
+    const [statusAnnouncement, setStatusAnnouncement] = useState('');
     const openerRef = useRef<HTMLButtonElement | null>(null);
     const submittedQueryRef = useRef<string | null>(filters.q ?? null);
+    const pendingVisitsRef = useRef(0);
+    const pendingQueryRef = useRef<string | null>(null);
 
     const { division_id, gender, q } = filters;
     const hasActiveFilters =
         division_id !== null || gender !== null || q !== null;
+
+    const beginProcessing = useCallback((serializedQuery: string): void => {
+        pendingQueryRef.current = serializedQuery;
+        pendingVisitsRef.current += 1;
+        setIsProcessing(true);
+        setStatusAnnouncement('Memperbarui daftar anggota.');
+    }, []);
+
+    const finishProcessing = useCallback((serializedQuery: string): void => {
+        pendingVisitsRef.current = Math.max(0, pendingVisitsRef.current - 1);
+
+        if (pendingQueryRef.current === serializedQuery) {
+            pendingQueryRef.current = null;
+        }
+
+        if (pendingVisitsRef.current === 0) {
+            setIsProcessing(false);
+        }
+    }, []);
+
+    const announceProcessingFailure = useCallback((): void => {
+        setStatusAnnouncement(
+            'Gagal memperbarui daftar anggota. Silakan coba lagi.',
+        );
+    }, []);
 
     const applyFilters = useCallback(
         (overrides: Partial<MemberFilters>, preserveScroll = true): void => {
@@ -173,9 +202,10 @@ export default function Members({
                 ...overrides,
             };
             const query = buildQuery(next);
+            const serializedQuery = JSON.stringify(query);
 
             if (
-                JSON.stringify(query) ===
+                serializedQuery ===
                 JSON.stringify(
                     buildQuery({
                         division_id,
@@ -187,13 +217,29 @@ export default function Members({
                 return;
             }
 
+            if (serializedQuery === pendingQueryRef.current) {
+                return;
+            }
+
             submittedQueryRef.current = next.q;
+            beginProcessing(serializedQuery);
+
             router.get('/anggota', query, {
                 preserveState: true,
                 preserveScroll,
+                onFinish: () => finishProcessing(serializedQuery),
+                onHttpException: announceProcessingFailure,
+                onNetworkError: announceProcessingFailure,
             });
         },
-        [division_id, gender, q],
+        [
+            division_id,
+            gender,
+            q,
+            beginProcessing,
+            finishProcessing,
+            announceProcessingFailure,
+        ],
     );
 
     useEffect(() => {
@@ -235,7 +281,16 @@ export default function Members({
 
         submittedQueryRef.current = null;
         setSearchTerm('');
-        router.get('/anggota', {}, { preserveState: true });
+        beginProcessing('{}');
+
+        const resetOptions = {
+            preserveState: true,
+            onFinish: () => finishProcessing('{}'),
+            onHttpException: announceProcessingFailure,
+            onNetworkError: announceProcessingFailure,
+        };
+
+        router.get('/anggota', {}, resetOptions);
     };
 
     const handleSelectMember = (
@@ -249,6 +304,10 @@ export default function Members({
     return (
         <>
             <Head title="Anggota" />
+
+            <p role="status" aria-live="polite" className="sr-only">
+                {statusAnnouncement}
+            </p>
 
             <div className="bg-white py-8 sm:py-16">
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -367,7 +426,7 @@ export default function Members({
                     </FadeUp>
 
                     {total_members > 0 ? (
-                        <>
+                        <div aria-busy={isProcessing}>
                             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
                                 <p
                                     aria-live="polite"
@@ -384,6 +443,16 @@ export default function Members({
                                     </span>{' '}
                                     anggota
                                 </p>
+
+                                {isProcessing && (
+                                    <span
+                                        aria-hidden="true"
+                                        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-brand sm:text-xs"
+                                    >
+                                        <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
+                                        Memperbarui hasil...
+                                    </span>
+                                )}
 
                                 {hasActiveFilters && (
                                     <button
@@ -419,7 +488,12 @@ export default function Members({
                                 </div>
                             ) : (
                                 <>
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+                                    <div
+                                        className={cn(
+                                            'grid grid-cols-1 gap-4 transition-opacity motion-reduce:transition-none sm:grid-cols-2 sm:gap-6 lg:grid-cols-4',
+                                            isProcessing && 'opacity-60',
+                                        )}
+                                    >
                                         {members.map((member, index) => (
                                             <FadeUp
                                                 key={member.id}
@@ -440,7 +514,7 @@ export default function Members({
                                     />
                                 </>
                             )}
-                        </>
+                        </div>
                     ) : (
                         <div className="rounded-3xl border border-dashed border-slate-200 p-10 text-center sm:p-14">
                             <Users
