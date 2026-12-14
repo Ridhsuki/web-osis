@@ -135,14 +135,10 @@ for the Dana OSIS admin feature (Issue #39).
 - **Registered routes**:
     - `GET /admin` (`admin.dashboard`) → `App\Http\Controllers\Admin\DashboardController@index`
     - `GET /admin/beranda-media` (`admin.homepage-media.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
-    - `GET /admin/divisi` (`admin.divisions.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
-    - `GET /admin/anggota` (`admin.members.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
-    - `GET /admin/berita` (`admin.news.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
-    - `GET /admin/galeri` (`admin.gallery.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
-- **Registered routes**:
-    - `GET /admin` (`admin.dashboard`) → `App\Http\Controllers\Admin\DashboardController@index`
-    - `GET /admin/beranda-media` (`admin.homepage-media.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
-    - `GET /admin/divisi` (`admin.divisions.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/divisi` (`admin.divisions.index`) → `App\Http\Controllers\Admin\DivisionController@index`
+    - `POST /admin/divisi` (`admin.divisions.store`) → `App\Http\Controllers\Admin\DivisionController@store`
+    - `PUT|PATCH /admin/divisi/{division}` (`admin.divisions.update`) → `App\Http\Controllers\Admin\DivisionController@update`
+    - `DELETE /admin/divisi/{division}` (`admin.divisions.destroy`) → `App\Http\Controllers\Admin\DivisionController@destroy`
     - `GET /admin/anggota` (`admin.members.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
     - `GET /admin/berita` (`admin.news.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
     - `GET /admin/galeri` (`admin.gallery.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
@@ -262,12 +258,38 @@ for the Dana OSIS admin feature (Issue #39).
       registered routes: `Tambah Divisi Baru` (`admin.divisions.index`), `Tambah Anggota Baru`
       (`admin.members.index`), `Publikasikan Berita` (`admin.news.index`), `Unggah Galeri`
       (`admin.gallery.index`), and `Ganti Foto Hero & Banner Beranda` (`admin.homepage-media.index`).
-    - Until their CRUD issues ship, those five routes are served by the single reusable
-      `App\Http\Controllers\Admin\ModulePlaceholderController` and
-      `resources/js/pages/admin/module-placeholder.tsx`, which inform the administrator that
-      the module is not yet available without exposing forms or mutations.
-    - Full CRUD functionality remains scheduled for future issues: Divisi (#33), Anggota
-      (#34), Berita (#35), Galeri (#36), Pilar (#37), Beranda Media (#38), and Dana OSIS (#39).
+    - Until their CRUD issues ship, the remaining four routes are served by
+      the single reusable `App\Http\Controllers\Admin\ModulePlaceholderController`
+      and `resources/js/pages/admin/module-placeholder.tsx`, which inform the
+      administrator that the module is not yet available without exposing forms
+      or mutations.
+    - Full CRUD functionality for remaining modules remains scheduled for future
+      issues: Anggota (#34), Berita (#35), Galeri (#36), Pilar (#37), Beranda
+      Media (#38), and Dana OSIS (#39).
+
+## Admin Divisi CRUD
+
+Authenticated administrators manage organizational divisions under `/admin/divisi`:
+
+- **Controller & requests**: `App\Http\Controllers\Admin\DivisionController`
+  provides `index`, `store`, `update`, and `destroy`, backed by
+  `App\Http\Requests\Admin\StoreDivisionRequest` and
+  `App\Http\Requests\Admin\UpdateDivisionRequest` (sharing rules via
+  `App\Concerns\DivisionValidationRules`).
+- **Listing & member counts**: `index` renders `admin/divisions/index` ordered
+  deterministically by `sort_order ASC, id ASC` with `withCount('members')`
+  (single query, no N+1).
+- **Validation**:
+    - `name`: trimmed, `required`, `string`, `max:191`, and unique via the
+      case-insensitive `name_key` (`Division::normalizeNameKey()`), ignoring
+      the current division ID on update.
+    - `sort_order`: `required`, `integer`, `min:1`, `max:4294967295`.
+- **Restricted deletion**: `destroy` checks `$division->members()->exists()`
+  first and preserves the database `ON DELETE RESTRICT` foreign key on
+  `members.division_id`. If members exist (or if a concurrent insert triggers a
+  foreign-key `QueryException`), deletion is aborted with an actionable
+  Indonesian validation error (`division`) and error flash toast, leaving all
+  member records intact. Unrelated database exceptions are re-thrown.
 
 ## Administrator account settings
 

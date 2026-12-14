@@ -76,11 +76,11 @@ test('each quick action destination maps to a registered authenticated admin rou
     $user = User::factory()->create();
 
     $expectedTargets = [
-        'divisionsIndex.url()' => ['name' => 'admin.divisions.index', 'uri' => 'admin/divisi', 'key' => 'divisions'],
-        'membersIndex.url()' => ['name' => 'admin.members.index', 'uri' => 'admin/anggota', 'key' => 'members'],
-        'newsIndex.url()' => ['name' => 'admin.news.index', 'uri' => 'admin/berita', 'key' => 'news'],
-        'galleryIndex.url()' => ['name' => 'admin.gallery.index', 'uri' => 'admin/galeri', 'key' => 'gallery'],
-        'homepageMediaIndex.url()' => ['name' => 'admin.homepage-media.index', 'uri' => 'admin/beranda-media', 'key' => 'homepage-media'],
+        'divisionsIndex.url()' => ['name' => 'admin.divisions.index', 'uri' => 'admin/divisi', 'component' => 'admin/divisions/index', 'key' => null],
+        'membersIndex.url()' => ['name' => 'admin.members.index', 'uri' => 'admin/anggota', 'component' => 'admin/module-placeholder', 'key' => 'members'],
+        'newsIndex.url()' => ['name' => 'admin.news.index', 'uri' => 'admin/berita', 'component' => 'admin/module-placeholder', 'key' => 'news'],
+        'galleryIndex.url()' => ['name' => 'admin.gallery.index', 'uri' => 'admin/galeri', 'component' => 'admin/module-placeholder', 'key' => 'gallery'],
+        'homepageMediaIndex.url()' => ['name' => 'admin.homepage-media.index', 'uri' => 'admin/beranda-media', 'component' => 'admin/module-placeholder', 'key' => 'homepage-media'],
     ];
 
     $navigationSource = file_get_contents(resource_path('js/lib/admin-navigation.ts'));
@@ -110,10 +110,13 @@ test('each quick action destination maps to a registered authenticated admin rou
         $this->actingAs($user)
             ->get(route($target['name']))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('admin/module-placeholder')
-                ->where('module.key', $target['key']),
-            );
+            ->assertInertia(function (Assert $page) use ($target): void {
+                $page->component($target['component']);
+
+                if ($target['key'] !== null) {
+                    $page->where('module.key', $target['key']);
+                }
+            });
     }
 });
 
