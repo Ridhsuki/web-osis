@@ -96,6 +96,37 @@ Laravel's `public` disk (`storage/app/public`, served via `/storage`):
   active media clears the reference, keeps both slot rows, and leaves the resolver
   returning the placeholder while `ManagesImageFiles` still removes the stored file.
 
+## Dana OSIS finance configuration and summary
+
+Finance data is administrator-only and must never be exposed through public routes
+or public Inertia props. This section covers the configuration and query foundation
+for the Dana OSIS admin feature (Issue #39).
+
+- **Single category source**: `config/osis.php` (`osis.finance.categories`) stores the
+  approved Indonesian category names keyed by the `App\Enums\TransactionType` backing
+  values (`income`, `expense`). `TransactionType::categories()` reads that configuration,
+  and `FinanceTransactionFactory` uses it too, so categories are added or renamed in
+  exactly one place for validation, factories, seeders, and future admin forms.
+  Each category belongs to one transaction type only.
+- **Category validation**: `App\Rules\FinanceCategory` rejects unknown categories,
+  categories from the other transaction type, and invalid transaction types. The
+  constructor accepts the selected `TransactionType` case, its string value, or raw
+  request input:
+  ```php
+  'transaction_type' => ['required', Rule::enum(TransactionType::class)],
+  'category' => ['required', 'string', new FinanceCategory($this->input('transaction_type'))],
+  ```
+  Validation messages live under the `osis.finance.*` keys in `lang/id/osis.php`.
+- **Summary query**: `App\Actions\Finance\FinanceSummary::handle()` returns
+  `array{income: int, expense: int, balance: int, is_negative: bool}`. Totals come from
+  one portable SQL aggregate (`SUM(CASE WHEN transaction_type = ? ... END)`) compatible
+  with MySQL 8.x, MariaDB 10.4, and SQLite, so no transaction rows are loaded into PHP.
+  An empty ledger returns zeroes for all totals, amounts stay whole Rupiah integers, and
+  `balance` is `income - expense` without clamping.
+- **Presentation contract for Issue #39**: the Dana OSIS summary cards must render the
+  balance in rose when `is_negative` is `true`. A negative `balance` is a valid signed
+  value, not an error.
+
 ## Admin area and authentication boundary
 
 - **Route group**: `routes/admin.php` is registered in `bootstrap/app.php` under the
