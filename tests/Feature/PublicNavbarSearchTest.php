@@ -33,7 +33,7 @@ test('public routes share empty search index groups when database has no records
     }
 });
 
-test('public search index includes full ordered datasets, exact navigation urls, and excludes sensitive data', function () {
+test('public search index includes full ordered datasets, search_text matching fields, exact urls, and excludes sensitive data', function () {
     Storage::fake('public');
 
     $admin = User::factory()->create([
@@ -66,7 +66,7 @@ test('public search index includes full ordered datasets, exact navigation urls,
         'name' => 'Rayyan Al-Fatih',
         'gender' => Gender::Male,
         'photo_path' => 'osis/members/rayyan.jpg',
-        'vision_mission' => 'Visi rahasia panjang anggota yang tidak perlu dikirim ke index',
+        'vision_mission' => "Visi: Penguatan Tahfidz\nMisi: Program Murojaah Harian",
     ]);
 
     $memberMissingPhoto = Member::factory()->create([
@@ -74,7 +74,7 @@ test('public search index includes full ordered datasets, exact navigation urls,
         'name' => 'Aisyah Azzahra',
         'gender' => Gender::Female,
         'photo_path' => 'osis/members/missing.jpg',
-        'vision_mission' => 'Misi anggota akhwat',
+        'vision_mission' => 'Misi anggota akhwat untuk literasi pelajar',
     ]);
 
     Member::factory()->count(4)->create([
@@ -84,7 +84,7 @@ test('public search index includes full ordered datasets, exact navigation urls,
     $olderNews = NewsArticle::factory()->create([
         'title' => 'Berita Lama OSIS',
         'slug' => 'berita-lama-osis',
-        'content' => 'Isi berita lengkap rahasia panjang yang tidak perlu masuk index pencarian',
+        'content' => 'Isi berita lama mengenai persiapan olimpiade sains tingkat provinsi.',
         'image_path' => 'osis/news/lama.jpg',
         'published_date' => '2026-01-10',
     ]);
@@ -92,7 +92,7 @@ test('public search index includes full ordered datasets, exact navigation urls,
     $newerNews = NewsArticle::factory()->create([
         'title' => 'Berita Terbaru OSIS',
         'slug' => 'berita-terbaru-osis',
-        'content' => 'Konten artikel terbaru lengkap',
+        'content' => "Paragraf pertama artikel.\n\nParagraf kedua membahas kaligrafi kontemporer.",
         'image_path' => 'osis/news/terbaru.jpg',
         'published_date' => '2026-02-20',
     ]);
@@ -135,11 +135,13 @@ test('public search index includes full ordered datasets, exact navigation urls,
             ->where('publicSearch.members.0.gender_label', 'Ikhwan')
             ->where('publicSearch.members.0.photo_url', Storage::disk('public')->url('osis/members/rayyan.jpg'))
             ->where('publicSearch.members.0.url', '/anggota?q=Rayyan%20Al-Fatih')
+            ->where('publicSearch.members.0.search_text', 'visi: penguatan tahfidz misi: program murojaah harian')
             ->where('publicSearch.members.1.id', $memberMissingPhoto->id)
             ->where('publicSearch.members.1.gender_label', 'Akhwat')
             ->where('publicSearch.members.1.photo_url', asset(ResolveImageUrl::PLACEHOLDER_PATH))
+            ->where('publicSearch.members.1.search_text', 'misi anggota akhwat untuk literasi pelajar')
             ->has('publicSearch.members.0', fn (Assert $item) => $item
-                ->hasAll(['id', 'name', 'gender_label', 'photo_url', 'url'])
+                ->hasAll(['id', 'name', 'gender_label', 'photo_url', 'url', 'search_text'])
                 ->missing('photo_path')
                 ->missing('vision_mission')
                 ->missing('gender')
@@ -151,9 +153,11 @@ test('public search index includes full ordered datasets, exact navigation urls,
             ->where('publicSearch.news.0.title', 'Berita Terbaru OSIS')
             ->where('publicSearch.news.0.slug', 'berita-terbaru-osis')
             ->where('publicSearch.news.0.url', '/berita/berita-terbaru-osis')
+            ->where('publicSearch.news.0.search_text', 'paragraf pertama artikel. paragraf kedua membahas kaligrafi kontemporer.')
             ->where('publicSearch.news.5.id', $olderNews->id)
+            ->where('publicSearch.news.5.search_text', 'isi berita lama mengenai persiapan olimpiade sains tingkat provinsi.')
             ->has('publicSearch.news.0', fn (Assert $item) => $item
-                ->hasAll(['id', 'title', 'slug', 'url'])
+                ->hasAll(['id', 'title', 'slug', 'url', 'search_text'])
                 ->missing('content')
                 ->missing('image_path')
                 ->missing('published_date')
@@ -170,12 +174,53 @@ test('public search index includes full ordered datasets, exact navigation urls,
         expect($serializedSearch)
             ->not->toContain('osis/members/rayyan.jpg')
             ->not->toContain('osis/news/lama.jpg')
-            ->not->toContain('Visi rahasia panjang anggota')
-            ->not->toContain('Isi berita lengkap rahasia panjang')
+            ->not->toContain('vision_mission')
+            ->not->toContain('photo_path')
             ->not->toContain('Transaksi Kas Rahasia')
             ->not->toContain($admin->email)
             ->not->toContain($admin->username);
     }
+});
+
+test('member search_text preserves vision_mission terms absent from member name without exposing raw column', function () {
+    $division = Division::factory()->create();
+
+    $member = Member::factory()->create([
+        'division_id' => $division->id,
+        'name' => 'Ahmad Fauzi',
+        'gender' => Gender::Male,
+        'vision_mission' => 'Memajukan Ekstrakurikuler Robotika dan Riset Muda.',
+    ]);
+
+    $index = app(BuildPublicSearchIndex::class)->handle();
+    $indexedMember = collect($index['members'])->firstWhere('id', $member->id);
+
+    expect($indexedMember)
+        ->not->toBeNull()
+        ->and($indexedMember['name'])->toBe('Ahmad Fauzi')
+        ->and($indexedMember['name'])->not->toContain('Robotika')
+        ->and($indexedMember['search_text'])->toContain('robotika')
+        ->and($indexedMember['search_text'])->toContain('riset muda')
+        ->and(array_key_exists('vision_mission', $indexedMember))->toBeFalse();
+});
+
+test('news search_text preserves body content terms absent from article title without exposing raw content column', function () {
+    $article = NewsArticle::factory()->create([
+        'title' => 'Rapat Koordinasi Awal Semester',
+        'slug' => 'rapat-koordinasi-awal-semester',
+        'content' => 'Agenda membahas pembagian jadwal piket perpustakaan dan lomba pidato.',
+    ]);
+
+    $index = app(BuildPublicSearchIndex::class)->handle();
+    $indexedNews = collect($index['news'])->firstWhere('id', $article->id);
+
+    expect($indexedNews)
+        ->not->toBeNull()
+        ->and($indexedNews['title'])->toBe('Rapat Koordinasi Awal Semester')
+        ->and($indexedNews['title'])->not->toContain('Perpustakaan')
+        ->and($indexedNews['search_text'])->toContain('perpustakaan')
+        ->and($indexedNews['search_text'])->toContain('lomba pidato')
+        ->and(array_key_exists('content', $indexedNews))->toBeFalse();
 });
 
 test('public search index is not shared or queried on auth, admin, or settings pages', function () {
@@ -238,7 +283,7 @@ test('search index builder executes a single query regardless of dataset size', 
         ->and($largeQueries)->toBe(1);
 });
 
-test('navbar search, matching helper, and division anchors keep required contracts', function () {
+test('navbar search, full-text matching helper, result rendering, and division anchors keep required contracts', function () {
     $navbar = file_get_contents(resource_path('js/components/public-navbar.tsx'));
     $results = file_get_contents(resource_path('js/components/public-search-results.tsx'));
     $helper = file_get_contents(resource_path('js/lib/public-search.ts'));
@@ -249,6 +294,10 @@ test('navbar search, matching helper, and division anchors keep required contrac
         ->toContain('members: 4')
         ->toContain('news: 3')
         ->toContain('query.trim().toLowerCase()')
+        ->toContain('member.search_text.toLowerCase().includes(normalizedQuery)')
+        ->toContain("normalizedQuery === 'male' && member.gender_label === 'Ikhwan'")
+        ->toContain("normalizedQuery === 'female' && member.gender_label === 'Akhwat'")
+        ->toContain('article.search_text.toLowerCase().includes(normalizedQuery)')
         ->toContain('Tidak ditemukan hasil untuk');
 
     expect($results)
@@ -257,7 +306,8 @@ test('navbar search, matching helper, and division anchors keep required contrac
         ->toContain('Anggota')
         ->toContain('Berita')
         ->toContain('<ul')
-        ->toContain('aria-labelledby=');
+        ->toContain('aria-labelledby=')
+        ->not->toContain('search_text');
 
     expect($navbar)
         ->toContain('filterPublicSearchIndex')

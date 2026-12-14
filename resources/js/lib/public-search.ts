@@ -14,7 +14,7 @@ export const EMPTY_PUBLIC_SEARCH_INDEX: PublicSearchIndex = {
 
 /**
  * Filter the shared public search index locally using trimmed case-insensitive
- * matching and apply prototype per-group display limits after matching.
+ * matching across prototype fields and apply per-group limits after matching.
  */
 export function filterPublicSearchIndex(
     index: PublicSearchIndex | null | undefined,
@@ -39,14 +39,23 @@ export function filterPublicSearchIndex(
         division.name.toLowerCase().includes(normalizedQuery),
     );
 
-    const matchedMembers = (source.members ?? []).filter(
-        (member) =>
-            member.name.toLowerCase().includes(normalizedQuery) ||
-            member.gender_label.toLowerCase().includes(normalizedQuery),
-    );
+    const matchedMembers = (source.members ?? []).filter((member) => {
+        const genderMatches =
+            member.gender_label.toLowerCase().includes(normalizedQuery) ||
+            (normalizedQuery === 'male' && member.gender_label === 'Ikhwan') ||
+            (normalizedQuery === 'female' && member.gender_label === 'Akhwat');
 
-    const matchedNews = (source.news ?? []).filter((article) =>
-        article.title.toLowerCase().includes(normalizedQuery),
+        return (
+            member.name.toLowerCase().includes(normalizedQuery) ||
+            member.search_text.toLowerCase().includes(normalizedQuery) ||
+            genderMatches
+        );
+    });
+
+    const matchedNews = (source.news ?? []).filter(
+        (article) =>
+            article.title.toLowerCase().includes(normalizedQuery) ||
+            article.search_text.toLowerCase().includes(normalizedQuery),
     );
 
     const divisions = matchedDivisions.slice(0, PUBLIC_SEARCH_LIMITS.divisions);

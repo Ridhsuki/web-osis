@@ -10,6 +10,7 @@ export type PublicSearchMemberItem = {
     gender_label: string;
     photo_url: string;
     url: string;
+    search_text: string;
 };
 
 export type PublicSearchNewsItem = {
@@ -17,6 +18,7 @@ export type PublicSearchNewsItem = {
     title: string;
     slug: string;
     url: string;
+    search_text: string;
 };
 
 export type PublicSearchIndex = {

@@ -403,15 +403,17 @@ separate search endpoint.
 - Ordering matches the public pages: divisions by `sort_order` ascending then `id`,
   members by `id` ascending, and news articles by `published_date` descending then
   `id` descending.
-- Payload fields are strictly minimal and exclude private or internal data (`photo_path`,
-  `image_path`, `vision_mission`, full article `content`, emails, finance records,
-  and admin data):
+- Payload fields exclude private or internal data (`photo_path`, `image_path`,
+  emails, finance records, and admin data). For members and news, normalized
+  public full-text matching text is stored in a search-only `search_text` field
+  (`vision_mission` for members, `content` for news) that is never rendered in
+  search result items:
 
-| Group       | Fields                                           | Navigation target          |
-| ----------- | ------------------------------------------------ | -------------------------- |
-| `divisions` | `id`, `name`, `url`                              | `/divisi#divisi-{id}`      |
-| `members`   | `id`, `name`, `gender_label`, `photo_url`, `url` | `/anggota?q={member.name}` |
-| `news`      | `id`, `title`, `slug`, `url`                     | `/berita/{slug}`           |
+| Group       | Fields                                                          | Navigation target          |
+| ----------- | --------------------------------------------------------------- | -------------------------- |
+| `divisions` | `id`, `name`, `url`                                             | `/divisi#divisi-{id}`      |
+| `members`   | `id`, `name`, `gender_label`, `photo_url`, `url`, `search_text` | `/anggota?q={member.name}` |
+| `news`      | `id`, `title`, `slug`, `url`, `search_text`                     | `/berita/{slug}`           |
 
 `Divisions` (`resources/js/pages/divisions.tsx`) exposes `id="divisi-{id}"` with
 `scroll-mt-24` on each division section so hash links land cleanly below the sticky
@@ -426,8 +428,12 @@ client for both desktop and mobile search:
 - **Normalization:** trims leading and trailing whitespace and matches
   case-insensitively (`toLowerCase().includes(...)`). Empty/whitespace-only queries
   return no results and do not open arbitrary results.
-- **Matched fields:** division `name`, member `name` or `gender_label` (`Ikhwan` /
-  `Akhwat`), and news `title`.
+- **Matched fields:**
+    - **Divisi:** division `name`.
+    - **Anggota:** member `name`, `search_text` (normalized `vision_mission`), and
+      gender (`gender_label` substring match for `Ikhwan`/`Akhwat`, plus exact
+      `male`/`female` mapping).
+    - **Berita:** news `title` and `search_text` (normalized article `content`).
 - **Group order and limits:** matches the full index first, then caps results to
   **3** divisions (`Divisi`), **4** members (`Anggota`), and **3** news articles
   (`Berita`). Empty groups are hidden.
@@ -458,8 +464,9 @@ Measured against the seeded representative demo dataset (4 divisions, 8 members,
 5 news articles — **17 total entities**):
 
 - **Database queries:** **1** `UNION ALL` query per public full-page Inertia response.
-- **Serialized `publicSearch` payload:** **3,101 bytes** (~3.0 KB uncompressed).
-- **Index build time (SQLite in-memory):** ~1.6 ms.
+- **Serialized `publicSearch` payload:** **6,967 bytes** (~6.8 KB uncompressed).
+- **Index build time (single local SQLite in-memory sample):** ~1.93 ms (`ResolveImageUrl`
+  filesystem checks across all 8 members accounted for ~0.05 ms).
 
 **Threshold for moving to server-side search:** migrate from the shared Inertia
 `publicSearch` prop to a debounced server-side search endpoint (`GET /cari?q=...` or
@@ -469,7 +476,9 @@ reached:
 1. **Entity count:** total searchable records (divisions + members + news) exceed
    **500 entities**.
 2. **Serialized transfer size:** `publicSearch` exceeds **64 KB** uncompressed JSON
-   per public navigation.
+   per public navigation (with full-text `search_text` averaging ~410 bytes/entity on
+   the demo dataset, this trigger is reached at ~155–160 entities if article bodies
+   stay comparable in length).
 3. **Latency:** index construction exceeds **25 ms** p95 on the production database
    or client-side filtering exceeds a 16 ms frame budget.
 

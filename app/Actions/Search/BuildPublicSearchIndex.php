@@ -5,6 +5,7 @@ namespace App\Actions\Search;
 use App\Actions\Media\ResolveImageUrl;
 use App\Enums\Gender;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class BuildPublicSearchIndex
 {
@@ -19,20 +20,20 @@ class BuildPublicSearchIndex
      *
      * @return array{
      *     divisions: list<array{id: int, name: string, url: string}>,
-     *     members: list<array{id: int, name: string, gender_label: string, photo_url: string, url: string}>,
-     *     news: list<array{id: int, title: string, slug: string, url: string}>
+     *     members: list<array{id: int, name: string, gender_label: string, photo_url: string, url: string, search_text: string}>,
+     *     news: list<array{id: int, title: string, slug: string, url: string, search_text: string}>
      * }
      */
     public function handle(): array
     {
         $divisionsQuery = DB::table('divisions')
-            ->selectRaw("'division' as entity_type, id, name as label, '' as secondary_value, '' as extra_value, sort_order as sort_primary, NULL as sort_date");
+            ->selectRaw("'division' as entity_type, id, name as label, '' as secondary_value, '' as extra_value, '' as search_body, sort_order as sort_primary, NULL as sort_date");
 
         $membersQuery = DB::table('members')
-            ->selectRaw("'member' as entity_type, id, name as label, gender as secondary_value, photo_path as extra_value, 0 as sort_primary, NULL as sort_date");
+            ->selectRaw("'member' as entity_type, id, name as label, gender as secondary_value, photo_path as extra_value, vision_mission as search_body, 0 as sort_primary, NULL as sort_date");
 
         $newsQuery = DB::table('news_articles')
-            ->selectRaw("'news' as entity_type, id, title as label, slug as secondary_value, '' as extra_value, 0 as sort_primary, published_date as sort_date");
+            ->selectRaw("'news' as entity_type, id, title as label, slug as secondary_value, '' as extra_value, content as search_body, 0 as sort_primary, published_date as sort_date");
 
         $rows = $divisionsQuery
             ->unionAll($membersQuery)
@@ -81,19 +82,33 @@ class BuildPublicSearchIndex
                                 : null,
                         ),
                         'url' => route('members.index', ['q' => (string) $row->label], false),
+                        'search_text' => $this->normalizeSearchText($row->search_body),
                     ];
                 },
                 $memberRows,
             ),
             'news' => array_map(
-                static fn (object $row): array => [
+                fn (object $row): array => [
                     'id' => (int) $row->id,
                     'title' => (string) $row->label,
                     'slug' => (string) $row->secondary_value,
                     'url' => route('news.show', ['slug' => (string) $row->secondary_value], false),
+                    'search_text' => $this->normalizeSearchText($row->search_body),
                 ],
                 $newsRows,
             ),
         ];
+    }
+
+    /**
+     * Normalize full-text search fields without storing redundant whitespace or casing.
+     */
+    private function normalizeSearchText(mixed $value): string
+    {
+        if (! is_string($value) || $value === '') {
+            return '';
+        }
+
+        return mb_strtolower(Str::squish($value), 'UTF-8');
     }
 }
