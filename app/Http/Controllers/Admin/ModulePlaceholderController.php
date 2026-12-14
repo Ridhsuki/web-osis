@@ -21,12 +21,6 @@ class ModulePlaceholderController extends Controller
             'description' => 'Pustaka foto beranda dan pengaturan slot hero serta banner utama dijadwalkan pada tahap implementasi berikutnya.',
             'issueNumber' => 38,
         ],
-        'admin.news.index' => [
-            'key' => 'news',
-            'title' => 'Berita',
-            'description' => 'Publikasi artikel berita kegiatan, tanggal terbit, gambar sampul, dan slug dijadwalkan pada tahap implementasi berikutnya.',
-            'issueNumber' => 35,
-        ],
         'admin.gallery.index' => [
             'key' => 'gallery',
             'title' => 'Galeri',

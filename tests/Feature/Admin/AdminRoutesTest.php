@@ -10,7 +10,7 @@ dataset('adminRoutes', [
     'admin homepage media' => ['GET', 'admin.homepage-media.index', 'admin/beranda-media', 'admin/module-placeholder'],
     'admin divisions' => ['GET', 'admin.divisions.index', 'admin/divisi', 'admin/divisions/index'],
     'admin members' => ['GET', 'admin.members.index', 'admin/anggota', 'admin/members/index'],
-    'admin news' => ['GET', 'admin.news.index', 'admin/berita', 'admin/module-placeholder'],
+    'admin news' => ['GET', 'admin.news.index', 'admin/berita', 'admin/news/index'],
     'admin gallery' => ['GET', 'admin.gallery.index', 'admin/galeri', 'admin/module-placeholder'],
 ]);
 
@@ -62,6 +62,9 @@ test('every admin route has auth middleware, admin prefixing, and no verified mi
             'admin.members.update',
             'admin.members.destroy',
             'admin.news.index',
+            'admin.news.store',
+            'admin.news.update',
+            'admin.news.destroy',
             'admin.gallery.index',
         ]);
 
@@ -77,6 +80,9 @@ test('every admin route has auth middleware, admin prefixing, and no verified mi
         'admin.members.update' => ['PUT', 'PATCH'],
         'admin.members.destroy' => ['DELETE'],
         'admin.news.index' => ['GET', 'HEAD'],
+        'admin.news.store' => ['POST'],
+        'admin.news.update' => ['PUT', 'PATCH'],
+        'admin.news.destroy' => ['DELETE'],
         'admin.gallery.index' => ['GET', 'HEAD'],
     ];
 

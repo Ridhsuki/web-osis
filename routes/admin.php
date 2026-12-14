@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DivisionController;
 use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Admin\ModulePlaceholderController;
+use App\Http\Controllers\Admin\NewsArticleController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
@@ -17,5 +18,8 @@ Route::get('/anggota', [MemberController::class, 'index'])->name('members.index'
 Route::post('/anggota', [MemberController::class, 'store'])->name('members.store');
 Route::match(['put', 'patch'], '/anggota/{member}', [MemberController::class, 'update'])->name('members.update');
 Route::delete('/anggota/{member}', [MemberController::class, 'destroy'])->name('members.destroy');
-Route::get('/berita', ModulePlaceholderController::class)->name('news.index');
+Route::get('/berita', [NewsArticleController::class, 'index'])->name('news.index');
+Route::post('/berita', [NewsArticleController::class, 'store'])->name('news.store');
+Route::match(['put', 'patch'], '/berita/{newsArticle}', [NewsArticleController::class, 'update'])->name('news.update');
+Route::delete('/berita/{newsArticle}', [NewsArticleController::class, 'destroy'])->name('news.destroy');
 Route::get('/galeri', ModulePlaceholderController::class)->name('gallery.index');

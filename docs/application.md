@@ -143,7 +143,10 @@ for the Dana OSIS admin feature (Issue #39).
     - `POST /admin/anggota` (`admin.members.store`) → `App\Http\Controllers\Admin\MemberController@store`
     - `PUT|PATCH /admin/anggota/{member}` (`admin.members.update`) → `App\Http\Controllers\Admin\MemberController@update`
     - `DELETE /admin/anggota/{member}` (`admin.members.destroy`) → `App\Http\Controllers\Admin\MemberController@destroy`
-    - `GET /admin/berita` (`admin.news.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/berita` (`admin.news.index`) → `App\Http\Controllers\Admin\NewsArticleController@index`
+    - `POST /admin/berita` (`admin.news.store`) → `App\Http\Controllers\Admin\NewsArticleController@store`
+    - `PUT|PATCH /admin/berita/{newsArticle}` (`admin.news.update`) → `App\Http\Controllers\Admin\NewsArticleController@update`
+    - `DELETE /admin/berita/{newsArticle}` (`admin.news.destroy`) → `App\Http\Controllers\Admin\NewsArticleController@destroy`
     - `GET /admin/galeri` (`admin.gallery.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
 - **Authentication**: Admin access is protected by Laravel's server-side session
   authentication (`auth` middleware) via username login. Unauthenticated requests
@@ -341,6 +344,59 @@ Authenticated administrators manage OSIS members under `/admin/anggota`:
       record references the same path. Unchanged photos are preserved, and
       missing/removed photos fall back to `/images/image-placeholder.svg` via
       `App\Actions\Media\ResolveImageUrl`.
+
+## Admin Berita CRUD
+
+Authenticated administrators manage news articles under `/admin/berita`:
+
+- **Controller & requests**: `App\Http\Controllers\Admin\NewsArticleController`
+  provides `index`, `store`, `update`, and `destroy`, backed by
+  `App\Http\Requests\Admin\StoreNewsArticleRequest` and
+  `App\Http\Requests\Admin\UpdateNewsArticleRequest` (sharing validation and
+  slug resolution via `App\Concerns\NewsArticleValidationRules` and
+  `App\Concerns\GeneratesUniqueSlug`).
+- **Route model binding & listing**:
+    - `NewsArticle` uses `slug` as its route key (`NewsArticle::getRouteKeyName()`
+      with case-normalized `resolveRouteBinding()`), so `PUT|PATCH /admin/berita/{newsArticle}`
+      and `DELETE /admin/berita/{newsArticle}` resolve articles by slug just like
+      public `/berita/{slug}` (`news.show`).
+    - `index` renders `admin/news/index` (`resources/js/pages/admin/news/index.tsx`),
+      paginated at `15` articles per page and ordered newest first
+      (`published_date DESC, id DESC`), exposing `image_url`, `has_image`, and
+      `public_url` without leaking internal `image_path` strings. Out-of-range
+      page requests redirect to the last valid page.
+- **Validation**:
+    - `title`: trimmed, `required`, `string`, `max:255` (`NewsArticle::MAX_TITLE_LENGTH`).
+    - `published_date`: `bail`, `required`, `date`, `after_or_equal:1000-01-01`,
+      `before_or_equal:9999-12-31`, persisted as a `YYYY-MM-DD` `date` column.
+    - `content`: trimmed, `required`, `string`, `max:50000`
+      (`NewsArticle::MAX_CONTENT_LENGTH`, safely within `longText` and MySQL packet bounds).
+    - `image_path`: optional uploaded raster image validated with
+      `App\Rules\ImageUploadRules::optional()` (`jpg`, `jpeg`, `png`, `webp`,
+      max 5 MB / 5120 KB, dimensions `1x1`–`8192x8192`, rejecting SVG, spoofed MIME
+      types, external URLs, base64 data URIs, and manual storage paths).
+    - `regenerate_slug` (update only): `sometimes`, `boolean`. Raw `slug` input
+      from clients is ignored.
+- **Slug generation, stability, and explicit regeneration**:
+    - On create, `GeneratesUniqueSlug::resolveSlugForRequest()` generates a unique
+      lowercase Indonesian-transliterated slug from `title`, appending numeric
+      suffixes (`-2`, `-3`, …) on collision within the 191-character column limit.
+    - On edit, changing `title`, `published_date`, or `content` preserves the
+      existing `slug` so published `/berita/{slug}` URLs stay stable.
+    - Enabling `regenerate_slug` (`Perbarui slug berdasarkan judul` in the edit modal,
+      which shows an explicit URL-change warning) regenerates a unique slug from
+      the updated `title` while ignoring the current article ID.
+- **Cover image lifecycle & public news integration**:
+    - Uploaded cover images are stored on Laravel's `public` disk under
+      `osis/news/{uuid}.{ext}` (`MediaDirectory::News`) via `App\Actions\Media\StoreImage`.
+    - Updates without a new file preserve the existing `image_path`; updates with
+      a new file or article deletions run inside `DB::transaction()`, letting
+      `App\Concerns\ManagesImageFiles` remove unreferenced previous/deleted files
+      in `DB::afterCommit()`, while `StoreImage` (`DB::afterRollBack`) and controller
+      exception handlers remove new uploads if persistence fails.
+    - Changes immediately appear on public `/berita` (`news.index`), `/berita/{slug}`
+      (`news.show`), admin dashboard statistics/latest news, and the shared public
+      navbar search index (`BuildPublicSearchIndex`).
 
 ## Administrator account settings
 

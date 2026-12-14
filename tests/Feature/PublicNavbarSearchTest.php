@@ -261,7 +261,7 @@ test('public search index is not shared or queried on auth, admin, or settings p
     $assertNoSearchQueries(fn () => $this->get(route('admin.dashboard'))->assertOk(), expectNoDomainQueries: false);
     $assertNoSearchQueries(fn () => $this->get(route('admin.divisions.index'))->assertOk(), expectNoDomainQueries: false);
     $assertNoSearchQueries(fn () => $this->get(route('admin.members.index'))->assertOk(), expectNoDomainQueries: false);
-    $assertNoSearchQueries(fn () => $this->get(route('admin.news.index'))->assertOk());
+    $assertNoSearchQueries(fn () => $this->get(route('admin.news.index'))->assertOk(), expectNoDomainQueries: false);
     $assertNoSearchQueries(fn () => $this->get(route('profile.edit'))->assertOk());
 });
 
