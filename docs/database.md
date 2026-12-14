@@ -94,7 +94,7 @@ Fixed-vocabulary fields are stored in `string(20)` (`VARCHAR(20)`) columns and c
 - `homepage_media.position` and `homepage_slots.slot` → `App\Enums\HomepagePosition` (`hero` → `Hero Utama`, `banner` → `Banner Pengenalan`)
 - `finance_transactions.transaction_type` → `App\Enums\TransactionType` (`income` → `Pemasukan`, `expense` → `Pengeluaran`)
 
-Eloquent backed-enum casts and Laravel `Rule::enum(...)` validation reject invalid values at the application layer.
+Eloquent backed-enum casts and Laravel `Rule::enum(...)` validation reject invalid values at the application layer. Finance category names are Indonesian data configured in `config/osis.php` and validated per transaction type by `App\Rules\FinanceCategory`; see `docs/application.md`.
 
 ### Charset, collation, and normalization
 

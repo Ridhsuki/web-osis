@@ -12,29 +12,6 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class FinanceTransactionFactory extends Factory
 {
     /**
-     * @var list<string>
-     */
-    private const array INCOME_CATEGORIES = [
-        'Dana Bantuan Sekolah',
-        'Infaq & Kas Siswa',
-        'Sponsorship & Donatur',
-        'Sisa Anggaran Kegiatan',
-        'Pemasukan Lainnya',
-    ];
-
-    /**
-     * @var list<string>
-     */
-    private const array EXPENSE_CATEGORIES = [
-        'Program Kerja & Kegiatan',
-        'Perlengkapan & Kesekretariatan',
-        'Konsumsi Rapat & Acara',
-        'Bakti Sosial',
-        'Publikasi & Dokumentasi',
-        'Pengeluaran Lainnya',
-    ];
-
-    /**
      * Define the model's default state.
      *
      * @return array<string, mixed>
@@ -53,9 +30,7 @@ class FinanceTransactionFactory extends Factory
                     $resolvedType = TransactionType::from((string) $resolvedType);
                 }
 
-                return $resolvedType === TransactionType::Income
-                    ? fake()->randomElement(self::INCOME_CATEGORIES)
-                    : fake()->randomElement(self::EXPENSE_CATEGORIES);
+                return fake()->randomElement($resolvedType->categories());
             },
             'description' => function (array $attributes) use ($type): string {
                 $resolvedType = $attributes['transaction_type'] ?? $type;
