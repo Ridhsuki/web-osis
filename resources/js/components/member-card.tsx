@@ -35,15 +35,20 @@ export default function MemberCard({
 }: MemberCardProps) {
     if (variant === 'compact') {
         return (
-            <button
-                type="button"
-                onClick={(event) => onSelect(member, event.currentTarget)}
-                aria-haspopup="dialog"
+            <article
                 className={cn(
-                    'group w-full cursor-pointer rounded-2xl border border-slate-200/70 bg-white p-4 text-left transition-all outline-none hover:border-brand/40 hover:shadow-md focus-visible:ring-3 focus-visible:ring-brand/40',
+                    'group relative w-full rounded-2xl border border-slate-200/70 bg-white p-4 text-left transition-all hover:border-brand/40 hover:shadow-md has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brand/40',
                     className,
                 )}
             >
+                <button
+                    type="button"
+                    onClick={(event) => onSelect(member, event.currentTarget)}
+                    aria-haspopup="dialog"
+                    aria-label={`Lihat detail profil ${member.name}`}
+                    className="absolute inset-0 z-10 w-full cursor-pointer rounded-2xl outline-none"
+                />
+
                 <div className="flex items-center gap-3.5">
                     <SmartImage
                         src={member.photo_url}
@@ -67,20 +72,25 @@ export default function MemberCard({
                 <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-ink-muted">
                     {member.vision_mission}
                 </p>
-            </button>
+            </article>
         );
     }
 
     return (
-        <button
-            type="button"
-            onClick={(event) => onSelect(member, event.currentTarget)}
-            aria-haspopup="dialog"
+        <article
             className={cn(
-                'group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-left transition-all duration-300 outline-none hover:border-brand/40 hover:shadow-xl hover:shadow-slate-200/50 focus-visible:ring-3 focus-visible:ring-brand/40 sm:rounded-3xl',
+                'group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-left transition-all duration-300 hover:border-brand/40 hover:shadow-xl hover:shadow-slate-200/50 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brand/40 sm:rounded-3xl',
                 className,
             )}
         >
+            <button
+                type="button"
+                onClick={(event) => onSelect(member, event.currentTarget)}
+                aria-haspopup="dialog"
+                aria-label={`Lihat detail profil ${member.name}`}
+                className="absolute inset-0 z-10 w-full cursor-pointer rounded-2xl outline-none sm:rounded-3xl"
+            />
+
             <div className="relative aspect-[4/3.6] overflow-hidden bg-[#EEF2F6] sm:aspect-[4/4.2]">
                 <SmartImage
                     src={member.photo_url}
@@ -115,6 +125,6 @@ export default function MemberCard({
                     <ArrowUpRight aria-hidden="true" className="size-4" />
                 </div>
             </div>
-        </button>
+        </article>
     );
 }

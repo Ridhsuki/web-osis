@@ -311,11 +311,19 @@ test('member card and detail modal keep the reusable accessible contracts', func
         ->toContain("type MemberCardVariant = 'compact' | 'grid'")
         ->toContain('variant?: MemberCardVariant')
         ->toContain('aria-haspopup="dialog"')
+        ->toContain('aria-label={`Lihat detail profil ${member.name}`}')
         ->toContain('type="button"')
+        ->toContain('absolute inset-0 z-10')
+        ->toContain('<article')
+        ->toContain('<h3')
+        ->toContain('<p')
         ->toContain('SmartImage')
         ->toContain(
             'onSelect: (member: PublicMember, trigger: HTMLButtonElement) => void',
         );
+
+    expect(substr_count($card, '<button'))->toBe(2)
+        ->and(substr_count($card, '</button>'))->toBe(0);
 
     expect($modal)
         ->toContain('member: PublicMember | null')
