@@ -10,36 +10,56 @@ use Illuminate\Database\Seeder;
 class HomepageSlotSeeder extends Seeder
 {
     /**
-     * Seed the active homepage hero and banner slots using seeded homepage media items.
+     * Ensure both structural homepage slots exist, seeding prototype demo selections when demo seeding is active.
+     *
+     * The two slot rows are required application data, so they are created in every
+     * environment. Existing slot selections are never overwritten on a rerun.
      */
     public function run(): void
     {
-        if (! DemoContentSeeder::shouldSeed()) {
-            return;
-        }
-
-        $mediaByPosition = HomepageMedia::query()
-            ->orderBy('id')
-            ->get()
-            ->groupBy(fn (HomepageMedia $media): string => $media->position->value);
-
-        if (! $mediaByPosition->has(HomepagePosition::Hero->value) || ! $mediaByPosition->has(HomepagePosition::Banner->value)) {
-            $this->call(HomepageMediaSeeder::class);
-
-            $mediaByPosition = HomepageMedia::query()
-                ->orderBy('id')
-                ->get()
-                ->groupBy(fn (HomepageMedia $media): string => $media->position->value);
-        }
+        $mediaByPosition = DemoContentSeeder::shouldSeed() ? $this->firstMediaByPosition() : [];
 
         foreach (HomepagePosition::cases() as $position) {
-            /** @var HomepageMedia|null $media */
-            $media = $mediaByPosition->get($position->value)?->first();
+            $media = $mediaByPosition[$position->value] ?? null;
 
             HomepageSlot::query()->firstOrCreate(
                 ['slot' => $position],
-                ['homepage_media_id' => $media?->id],
+                ['homepage_media_id' => $media?->getKey()],
             );
         }
+    }
+
+    /**
+     * Get the first seeded homepage media item per position, seeding the demo library when needed.
+     *
+     * @return array<string, HomepageMedia>
+     */
+    private function firstMediaByPosition(): array
+    {
+        $mediaByPosition = $this->mediaByPosition();
+
+        if (! isset($mediaByPosition[HomepagePosition::Hero->value], $mediaByPosition[HomepagePosition::Banner->value])) {
+            $this->call(HomepageMediaSeeder::class);
+
+            $mediaByPosition = $this->mediaByPosition();
+        }
+
+        return $mediaByPosition;
+    }
+
+    /**
+     * Get the oldest homepage media item per position.
+     *
+     * @return array<string, HomepageMedia>
+     */
+    private function mediaByPosition(): array
+    {
+        $mediaByPosition = [];
+
+        foreach (HomepageMedia::query()->orderBy('id')->get() as $media) {
+            $mediaByPosition[$media->position->value] ??= $media;
+        }
+
+        return $mediaByPosition;
     }
 }

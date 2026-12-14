@@ -73,6 +73,29 @@ Laravel's `public` disk (`storage/app/public`, served via `/storage`):
   `Storage::disk('public')->url($path)` when the managed file exists on disk, or falls
   back to the local asset `/images/image-placeholder.svg` when absent or missing.
 
+## Homepage media slots
+
+`homepage_media` is the library and `homepage_slots` stores the two active selections:
+
+- **Structural rows**: `homepage_slots` keeps exactly one `hero` and one `banner` row,
+  enforced by a unique index on `slot`. `HomepageSlotSeeder` creates them in every
+  environment through `DatabaseSeeder`; demo media selections are only attached when
+  `DemoContentSeeder::shouldSeed()` is true, and reruns never reset an existing
+  selection.
+- **Activation**: `App\Actions\Homepage\ActivateMediaSlot::handle()` activates a
+  persisted `HomepageMedia` item for one `App\Enums\HomepagePosition` slot inside
+  `DB::transaction()`. It preserves the other slot, allows the same media item in both
+  slots, and skips writes when the requested selection is already active. Admin routes
+  and UI for activation belong to GitHub Issue #38 (planning ID `OSIS-37`).
+- **Public resolution**: `App\Actions\Homepage\ResolveActiveHomepageMedia::handle()`
+  eager-loads both slot relationships once and returns only `title`, `image_url`, and
+  `is_placeholder` per slot. Empty slots, missing slot rows, and media whose file is
+  gone resolve to the local placeholder asset, so public props never expose a broken
+  URL or an internal storage path.
+- **Deletion**: `homepage_slots.homepage_media_id` uses `nullOnDelete()`. Deleting
+  active media clears the reference, keeps both slot rows, and leaves the resolver
+  returning the placeholder while `ManagesImageFiles` still removes the stored file.
+
 ## Admin area and authentication boundary
 
 - **Route group**: `routes/admin.php` is registered in `bootstrap/app.php` under the

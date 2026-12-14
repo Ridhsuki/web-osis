@@ -117,9 +117,36 @@ Eloquent backed-enum casts and Laravel `Rule::enum(...)` validation reject inval
 - `homepage_slots`: `unique(slot)` for active slot lookup; `index(homepage_media_id)` for foreign-key lookups across SQLite and MySQL.
 - `finance_transactions`: `index(transaction_date, id)` for newest-first ledger listings; `index(transaction_type, transaction_date, id)` for type filtering and SQL aggregates; `index(category)` for category filtering.
 
+### Homepage media slots
+
+- `homepage_slots` holds exactly two structural rows keyed `hero` and `banner`. The
+  `slot` column is unique, so the database rejects a duplicate slot row on MySQL 8.x,
+  MariaDB 10.4, and SQLite. `homepage_media_id` stays non-unique on purpose: one media
+  item may fill both slots.
+- `HomepageSlotSeeder` ensures both structural rows exist in every environment,
+  including production, because `DatabaseSeeder` always calls it. It uses
+  `firstOrCreate`, so reruns create no duplicates and never overwrite an existing
+  active selection.
+- Demo selections are only attached when `DemoContentSeeder::shouldSeed()` permits
+  demo content. Production (and `SEED_DEMO=false`) yields both slots with
+  `homepage_media_id = NULL`, while demo media files stay behind the demo guard.
+- `App\Actions\Homepage\ActivateMediaSlot` activates a persisted `HomepageMedia`
+  record for one slot inside `DB::transaction()`. It preserves the other slot, is
+  idempotent, and skips the write when the same media is already active.
+- `App\Actions\Homepage\ResolveActiveHomepageMedia` returns public payloads for both
+  slots with exactly `title`, `image_url`, and `is_placeholder`. Empty slots, missing
+  slot rows, and media whose file no longer exists resolve to the local
+  `/images/image-placeholder.svg` asset, never an external URL or internal storage path.
+- Deleting active media relies on `nullOnDelete()`: both slot rows remain, the
+  references become `NULL`, and the resolver returns the placeholder. The existing
+  `ManagesImageFiles`/`DeleteImage` cleanup still removes the stored file after commit.
+- Admin activation routes, controllers, and UI are intentionally outside this layer
+  (GitHub Issue #38, planning ID `OSIS-37`).
+
 ### Deferred behavior
 
-Homepage slot activation/fallbacks and finance category validation/SQL summary actions are intentionally deferred to subsequent tasks and are not part of the base schema layer.
+Finance category validation and SQL summary actions are intentionally deferred to
+GitHub Issue #23 and are not part of the base schema layer.
 
 ## Tests
 
@@ -239,9 +266,10 @@ prototype-equivalent Indonesian sample data for local development:
 
 - **Counts seeded**: 4 divisions (`DivisionSeeder`), 8 members (`MemberSeeder`), 5 news
   articles (`NewsArticleSeeder`), 6 gallery items (`GalleryItemSeeder`), 3 pillars
-  (`PillarSeeder`), 2 homepage media items (`HomepageMediaSeeder`), 2 homepage slots
-  (`HomepageSlotSeeder`), and 5 finance transactions (`FinanceTransactionSeeder`, totaling
-  4,950,000 income, 2,875,000 expense, and 2,075,000 balance).
+  (`PillarSeeder`), 2 homepage media items (`HomepageMediaSeeder`), demo selections for
+  the 2 structural homepage slots (`HomepageSlotSeeder`), and 5 finance transactions
+  (`FinanceTransactionSeeder`, totaling 4,950,000 income, 2,875,000 expense, and
+  2,075,000 balance).
 - **Local demo media**: Bundled raster JPEG placeholders in `database/seeders/assets/`
   are copied into the `public` disk under `osis/{entity}/...` during seeding so all demo
   images resolve locally without external network access.
@@ -251,6 +279,10 @@ prototype-equivalent Indonesian sample data for local development:
   only in `local` and `development` environments, honors an explicit `SEED_DEMO` flag
   (`config('seeding.demo')`) in non-production environments, and always refuses to seed
   when `app()->isProduction()` is true. All demo seeders are idempotent.
+- **Structural homepage slots**: `DatabaseSeeder` always runs `HomepageSlotSeeder`, so
+  `php artisan db:seed` in production creates the two required `hero` and `banner` slot
+  rows with `homepage_media_id = NULL`. The demo guard only controls attaching demo
+  media selections and copying demo media files.
 
 Model factories for all eight domain models (`DivisionFactory`, `MemberFactory`,
 `NewsArticleFactory`, `GalleryItemFactory`, `PillarFactory`, `HomepageMediaFactory`,
