@@ -229,7 +229,10 @@ test('public search index is not shared or queried on auth, admin, or settings p
     Member::factory()->create(['division_id' => $division->id]);
     NewsArticle::factory()->create();
 
-    $assertNoSearchQueries = function (callable $request): void {
+    $this->mock(BuildPublicSearchIndex::class)
+        ->shouldNotReceive('handle');
+
+    $assertNoSearchQueries = function (callable $request, bool $expectNoDomainQueries = true): void {
         DB::flushQueryLog();
         DB::enableQueryLog();
 
@@ -239,9 +242,14 @@ test('public search index is not shared or queried on auth, admin, or settings p
         DB::disableQueryLog();
 
         expect(strtolower($queries))
-            ->not->toContain('divisions')
-            ->not->toContain('members')
-            ->not->toContain('news_articles');
+            ->not->toContain('entity_type');
+
+        if ($expectNoDomainQueries) {
+            expect(strtolower($queries))
+                ->not->toContain('divisions')
+                ->not->toContain('members')
+                ->not->toContain('news_articles');
+        }
 
         $response->assertInertia(fn (Assert $page) => $page->missing('publicSearch'));
     };
@@ -250,7 +258,8 @@ test('public search index is not shared or queried on auth, admin, or settings p
 
     $this->actingAs($user);
 
-    $assertNoSearchQueries(fn () => $this->get(route('admin.dashboard'))->assertOk());
+    $assertNoSearchQueries(fn () => $this->get(route('admin.dashboard'))->assertOk(), expectNoDomainQueries: false);
+    $assertNoSearchQueries(fn () => $this->get(route('admin.divisions.index'))->assertOk());
     $assertNoSearchQueries(fn () => $this->get(route('profile.edit'))->assertOk());
 });
 

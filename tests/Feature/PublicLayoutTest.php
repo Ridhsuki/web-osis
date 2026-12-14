@@ -108,7 +108,7 @@ test('public layout maps public pages while auth, settings, and admin stay outsi
         ->toContain(
             "case name.startsWith('settings/'):\n                return [AppLayout, SettingsLayout];",
         )
-        ->toContain("case name.startsWith('admin/'):\n                return AppLayout;")
+        ->toContain("case name.startsWith('admin/'):\n                return AdminLayout;")
         ->toContain("default:\n                return PublicLayout;");
 });
 

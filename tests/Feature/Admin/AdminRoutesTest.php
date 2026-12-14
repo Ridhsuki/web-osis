@@ -7,6 +7,11 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 dataset('adminRoutes', [
     'admin dashboard' => ['GET', 'admin.dashboard', 'admin', 'admin/dashboard'],
+    'admin homepage media' => ['GET', 'admin.homepage-media.index', 'admin/beranda-media', 'admin/module-placeholder'],
+    'admin divisions' => ['GET', 'admin.divisions.index', 'admin/divisi', 'admin/module-placeholder'],
+    'admin members' => ['GET', 'admin.members.index', 'admin/anggota', 'admin/module-placeholder'],
+    'admin news' => ['GET', 'admin.news.index', 'admin/berita', 'admin/module-placeholder'],
+    'admin gallery' => ['GET', 'admin.gallery.index', 'admin/galeri', 'admin/module-placeholder'],
 ]);
 
 test('guests are redirected to login for every admin route', function (string $method, string $routeName, string $expectedUri) {
@@ -45,13 +50,21 @@ test('every admin route has auth middleware, admin prefixing, and no verified mi
         ->values();
 
     expect($adminRoutes->map(fn (RoutingRoute $route): ?string => $route->getName())->all())
-        ->toBe(['admin.dashboard']);
+        ->toBe([
+            'admin.dashboard',
+            'admin.homepage-media.index',
+            'admin.divisions.index',
+            'admin.members.index',
+            'admin.news.index',
+            'admin.gallery.index',
+        ]);
 
     foreach ($adminRoutes as $route) {
         $middleware = $route->gatherMiddleware();
 
         expect($route->uri())->toStartWith('admin')
             ->and($route->getName())->toStartWith('admin.')
+            ->and($route->methods())->toBe(['GET', 'HEAD'])
             ->and($middleware)->toContain('web')
             ->and($middleware)->toContain('auth')
             ->and($middleware)->not->toContain('verified');
