@@ -756,3 +756,57 @@ existing Admin CRUD module (`divisions`, `members`, `news`, `gallery`, `pillars`
       duplicate requests.
     - Desktop `DataTable` views switch to `MobileCardList` (`md:hidden`) on small screens so
       all data and actions remain reachable without horizontal page overflow.
+
+## Public website feature testing
+
+Public pages are covered by domain-focused Pest feature suites under `tests/Feature/`
+using `RefreshDatabase` (`tests/Pest.php`):
+
+- **Public test organization**:
+    - `HomePageTest.php`: Beranda Inertia component/props, statistics, pillar and division
+      ordering, featured members, latest news/gallery limits, active hero/banner media
+      slots (including shared-slot and deleted-media fallbacks), and bounded query counts.
+    - `DivisionPageTest.php`: Divisi ordering (`sort_order ASC, id ASC`), member grouping,
+      divisions without members alongside populated divisions, empty states, and privacy.
+    - `MemberDirectoryTest.php`: Anggota default listing, `division_id` and `gender`
+      filters, `q` search, combined AND/OR filtering, filter reset, invalid query
+      normalization, 12-per-page pagination with preserved filters, and photo fallbacks.
+    - `NewsPagesTest.php`: Berita listing (`published_date DESC, id DESC`), 4-per-page
+      pagination, out-of-range redirects, slug-based detail resolution and 404 handling,
+      2-item related articles, plain-text XSS safety, and cover image fallbacks.
+    - `GalleryPageTest.php`: Galeri newest-first ordering (`created_at DESC, id DESC`),
+      12-per-page pagination, lightbox item payload and `alt` resolution, empty states,
+      and missing-image fallbacks.
+    - `PublicNavbarSearchTest.php`: Shared `publicSearch` index across all public routes
+      and exclusion from auth/admin/settings routes, deterministic group ordering, text
+      normalization, single-query `UNION ALL` execution, and frontend filter limits.
+    - `PublicLayoutTest.php`, `PublicProcessingStatesTest.php`, and
+      `PublicErrorPagesTest.php`: Layout isolation, processing states, and styled HTTP
+      error pages.
+- **Database configurations (MySQL 8.4 and SQLite)**:
+    - `phpunit.xml` sets `DB_CONNECTION=mysql` and `DB_DATABASE=web_osis_test` as the
+      primary test configuration, matching the `mysql` (`mysql:8.4`) CI job in
+      `.github/workflows/tests.yml`.
+    - `.github/workflows/tests.yml` also runs the full suite under `DB_CONNECTION=sqlite`
+      (`:memory:`), and local suites support file-backed SQLite
+      (`DB_CONNECTION=sqlite DB_DATABASE=/path/to/test.sqlite php artisan test`) when
+      testing persistent SQLite connection behavior across requests.
+    - Every public test must execute identically across both engines without engine-based
+      skips or conditional assertions.
+- **Search normalization and cross-engine expectations**:
+    - `App\Concerns\FiltersMembers::applyMemberSearch()` trims/caps `q` to 100
+      characters, lowercases with `mb_strtolower(..., 'UTF-8')`, escapes `%`, `_`, and `!`
+      with `ESCAPE '!'`, and compares against `LOWER(members.name)` and
+      `LOWER(members.vision_mission)`.
+    - `App\Actions\Search\BuildPublicSearchIndex` fetches divisions, members, and news
+      in one `UNION ALL` query, sorts deterministically in PHP, and normalizes
+      `search_text` via `mb_strtolower(Str::squish(...), 'UTF-8')` for client-side
+      `filterPublicSearchIndex()`.
+    - Test fixtures and assertions target normalized application behavior rather than
+      engine-default collation differences.
+- **Image fixture conventions**:
+    - Public feature tests use `Storage::fake('public')` with deterministic relative paths
+      (`osis/{entity}/...`) and never call remote image URLs or external services.
+    - Unset paths and missing physical files are verified against
+      `App\Actions\Media\ResolveImageUrl::placeholderUrl()` (`/images/image-placeholder.svg`)
+      with no raw `image_path`, `photo_path`, or `avatar_path` exposed in Inertia props.

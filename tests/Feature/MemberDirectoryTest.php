@@ -70,7 +70,10 @@ test('anggota route renders the members inertia page with the documented props',
             ->where('divisions.2.id', $secondDivision->id)
             ->has('divisions.0', fn (Assert $division) => $division
                 ->hasAll(['id', 'name'])
-                ->etc(),
+                ->missing('name_key')
+                ->missing('sort_order')
+                ->missing('created_at')
+                ->missing('updated_at'),
             )
             ->has('members', 2)
             ->where('members.0.id', $male->id)
@@ -86,7 +89,9 @@ test('anggota route renders the members inertia page with the documented props',
                     'division_name',
                     'registered_at_label',
                 ])
-                ->etc(),
+                ->missing('photo_path')
+                ->missing('created_at')
+                ->missing('updated_at'),
             )
             ->where('members.0.gender', Gender::Male->value)
             ->where('members.0.gender_label', 'Ikhwan')
@@ -134,6 +139,11 @@ test('member photos use public URLs and the local placeholder fallback', functio
         'division_id' => $division->id,
         'name' => 'Anggota Tanpa Foto',
     ]);
+    $missingPhoto = Member::factory()->create([
+        'division_id' => $division->id,
+        'name' => 'Anggota Foto Hilang',
+        'photo_path' => 'osis/members/missing.jpg',
+    ]);
 
     $placeholder = app(ResolveImageUrl::class)->placeholderUrl();
     $response = $this->get('/anggota')->assertOk();
@@ -143,10 +153,14 @@ test('member photos use public URLs and the local placeholder fallback', functio
         ->where('members.0.photo_url', Storage::disk('public')->url('osis/members/stored.jpg'))
         ->where('members.1.id', $withoutPhoto->id)
         ->where('members.1.photo_url', $placeholder)
+        ->where('members.2.id', $missingPhoto->id)
+        ->where('members.2.photo_url', $placeholder)
         ->missing('members.0.photo_path'),
     );
 
-    expect($response->getContent())->not->toContain('photo_path');
+    expect($response->getContent())
+        ->not->toContain('photo_path')
+        ->not->toContain('osis/members/missing.jpg');
 });
 
 test('division filter only returns members from an existing division', function () {
@@ -447,7 +461,49 @@ test('filters without matches render the filtered empty state', function () {
         );
 });
 
-test('reset link is the canonical anggota url without filters or pagination', function () {
+test('reset link and unfiltered directory request clear all filters and pagination query params', function () {
+    $division = Division::factory()->create(['sort_order' => 1]);
+
+    foreach (range(1, 25) as $index) {
+        createMemberInDivision(
+            $division,
+            sprintf('Anggota %02d', $index),
+            $index % 2 === 0 ? Gender::Female : Gender::Male,
+        );
+    }
+
+    $this->get('/anggota?division_id='.$division->id.'&gender=male&q=Anggota&page=2')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('filters.division_id', $division->id)
+            ->where('filters.gender', 'male')
+            ->where('filters.q', 'Anggota'),
+        );
+
+    $resetResponse = $this->get(route('members.index'))->assertOk();
+
+    $resetResponse->assertInertia(fn (Assert $page) => $page
+        ->has('members', 12)
+        ->where('filters.division_id', null)
+        ->where('filters.gender', null)
+        ->where('filters.q', null)
+        ->where('pagination.current_page', 1)
+        ->where('pagination.total', 25),
+    );
+
+    $resetProps = memberDirectoryProps($resetResponse);
+    $resetUrls = collect($resetProps['pagination']['links'])
+        ->pluck('url')
+        ->filter()
+        ->values();
+
+    foreach ($resetUrls as $url) {
+        expect($url)
+            ->not->toContain('division_id=')
+            ->not->toContain('gender=')
+            ->not->toContain('q=');
+    }
+
     $page = file_get_contents(resource_path('js/pages/members.tsx'));
 
     expect($page)

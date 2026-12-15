@@ -55,7 +55,7 @@ test('public search index includes full ordered datasets, search_text matching f
         'name' => 'Divisi Pertama',
         'sort_order' => 1,
     ]);
-    Division::factory()->count(4)->create([
+    $tiedDivisions = Division::factory()->count(4)->create([
         'sort_order' => 3,
     ]);
 
@@ -97,11 +97,13 @@ test('public search index includes full ordered datasets, search_text matching f
         'published_date' => '2026-02-20',
     ]);
 
-    NewsArticle::factory()->count(4)->create([
+    $tiedNews = NewsArticle::factory()->count(4)->create([
         'published_date' => '2026-01-15',
     ]);
 
-    GalleryItem::factory()->create();
+    GalleryItem::factory()->create([
+        'title' => 'Galeri Tidak Masuk Pencarian',
+    ]);
 
     $publicUrls = [
         route('home'),
@@ -116,6 +118,10 @@ test('public search index includes full ordered datasets, search_text matching f
         $response = $this->get($url)->assertOk();
 
         $response->assertInertia(fn (Assert $page) => $page
+            ->where('auth.user', null)
+            ->has('publicSearch', fn (Assert $search) => $search
+                ->hasAll(['divisions', 'members', 'news']),
+            )
             ->has('publicSearch.divisions', 6)
             ->has('publicSearch.members', 6)
             ->has('publicSearch.news', 6)
@@ -123,6 +129,8 @@ test('public search index includes full ordered datasets, search_text matching f
             ->where('publicSearch.divisions.0.name', 'Divisi Pertama')
             ->where('publicSearch.divisions.0.url', '/divisi#divisi-'.$divisionFirst->id)
             ->where('publicSearch.divisions.1.id', $divisionSecond->id)
+            ->where('publicSearch.divisions.2.id', $tiedDivisions[0]->id)
+            ->where('publicSearch.divisions.5.id', $tiedDivisions[3]->id)
             ->has('publicSearch.divisions.0', fn (Assert $item) => $item
                 ->hasAll(['id', 'name', 'url'])
                 ->missing('sort_order')
@@ -154,6 +162,8 @@ test('public search index includes full ordered datasets, search_text matching f
             ->where('publicSearch.news.0.slug', 'berita-terbaru-osis')
             ->where('publicSearch.news.0.url', '/berita/berita-terbaru-osis')
             ->where('publicSearch.news.0.search_text', 'paragraf pertama artikel. paragraf kedua membahas kaligrafi kontemporer.')
+            ->where('publicSearch.news.1.id', $tiedNews[3]->id)
+            ->where('publicSearch.news.4.id', $tiedNews[0]->id)
             ->where('publicSearch.news.5.id', $olderNews->id)
             ->where('publicSearch.news.5.search_text', 'isi berita lama mengenai persiapan olimpiade sains tingkat provinsi.')
             ->has('publicSearch.news.0', fn (Assert $item) => $item
@@ -174,6 +184,7 @@ test('public search index includes full ordered datasets, search_text matching f
         expect($serializedSearch)
             ->not->toContain('osis/members/rayyan.jpg')
             ->not->toContain('osis/news/lama.jpg')
+            ->not->toContain('Galeri Tidak Masuk Pencarian')
             ->not->toContain('vision_mission')
             ->not->toContain('photo_path')
             ->not->toContain('Transaksi Kas Rahasia')
@@ -189,7 +200,7 @@ test('member search_text preserves vision_mission terms absent from member name 
         'division_id' => $division->id,
         'name' => 'Ahmad Fauzi',
         'gender' => Gender::Male,
-        'vision_mission' => 'Memajukan Ekstrakurikuler Robotika dan Riset Muda.',
+        'vision_mission' => "  Memajukan   Ekstrakurikuler\tRobotika\n\ndan   Riset Muda.  ",
     ]);
 
     $index = app(BuildPublicSearchIndex::class)->handle();
@@ -199,8 +210,7 @@ test('member search_text preserves vision_mission terms absent from member name 
         ->not->toBeNull()
         ->and($indexedMember['name'])->toBe('Ahmad Fauzi')
         ->and($indexedMember['name'])->not->toContain('Robotika')
-        ->and($indexedMember['search_text'])->toContain('robotika')
-        ->and($indexedMember['search_text'])->toContain('riset muda')
+        ->and($indexedMember['search_text'])->toBe('memajukan ekstrakurikuler robotika dan riset muda.')
         ->and(array_key_exists('vision_mission', $indexedMember))->toBeFalse();
 });
 
