@@ -6,11 +6,16 @@ use App\Http\Controllers\Admin\GalleryItemController;
 use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Admin\ModulePlaceholderController;
 use App\Http\Controllers\Admin\NewsArticleController;
+use App\Http\Controllers\Admin\PillarController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
 Route::get('/beranda-media', ModulePlaceholderController::class)->name('homepage-media.index');
+Route::get('/pilar', [PillarController::class, 'index'])->name('pillars.index');
+Route::post('/pilar', [PillarController::class, 'store'])->name('pillars.store');
+Route::match(['put', 'patch'], '/pilar/{pillar}', [PillarController::class, 'update'])->name('pillars.update');
+Route::delete('/pilar/{pillar}', [PillarController::class, 'destroy'])->name('pillars.destroy');
 Route::get('/divisi', [DivisionController::class, 'index'])->name('divisions.index');
 Route::post('/divisi', [DivisionController::class, 'store'])->name('divisions.store');
 Route::match(['put', 'patch'], '/divisi/{division}', [DivisionController::class, 'update'])->name('divisions.update');

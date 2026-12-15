@@ -17,6 +17,7 @@ import { index as galleryIndex } from '@/routes/admin/gallery';
 import { index as homepageMediaIndex } from '@/routes/admin/homepage-media';
 import { index as membersIndex } from '@/routes/admin/members';
 import { index as newsIndex } from '@/routes/admin/news';
+import { index as pillarsIndex } from '@/routes/admin/pillars';
 
 export type AdminNavigationItem = {
     label: string;
@@ -34,10 +35,10 @@ export type AdminNavigationItem = {
  *
  * Modules linked from dashboard quick actions (`Beranda Media`, `Divisi`,
  * `Anggota`, `Berita`, and `Galeri`) resolve to their authenticated module
- * routes (`Divisi`, `Anggota`, `Berita`, and `Galeri` are live CRUD pages;
- * `Beranda Media` renders a landing placeholder until issue #38 ships).
- * `Pilar` and `Dana OSIS` remain `null` until issues #37 and #39 register
- * their routes, so the shell never renders a dead link.
+ * routes (`Pilar`, `Divisi`, `Anggota`, `Berita`, and `Galeri` are live CRUD
+ * pages; `Beranda Media` renders a landing placeholder until issue #38 ships).
+ * `Dana OSIS` remains `null` until issue #39 registers its routes, so the shell
+ * never renders a dead link.
  */
 export const adminNavigation: AdminNavigationItem[] = [
     {
@@ -56,7 +57,7 @@ export const adminNavigation: AdminNavigationItem[] = [
         label: 'Pilar',
         description: 'Pilar organisasi dan urutannya',
         icon: Sparkles,
-        href: null,
+        href: pillarsIndex.url(),
     },
     {
         label: 'Divisi',

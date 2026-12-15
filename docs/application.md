@@ -135,6 +135,10 @@ for the Dana OSIS admin feature (Issue #39).
 - **Registered routes**:
     - `GET /admin` (`admin.dashboard`) → `App\Http\Controllers\Admin\DashboardController@index`
     - `GET /admin/beranda-media` (`admin.homepage-media.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/pilar` (`admin.pillars.index`) → `App\Http\Controllers\Admin\PillarController@index`
+    - `POST /admin/pilar` (`admin.pillars.store`) → `App\Http\Controllers\Admin\PillarController@store`
+    - `PUT|PATCH /admin/pilar/{pillar}` (`admin.pillars.update`) → `App\Http\Controllers\Admin\PillarController@update`
+    - `DELETE /admin/pilar/{pillar}` (`admin.pillars.destroy`) → `App\Http\Controllers\Admin\PillarController@destroy`
     - `GET /admin/divisi` (`admin.divisions.index`) → `App\Http\Controllers\Admin\DivisionController@index`
     - `POST /admin/divisi` (`admin.divisions.store`) → `App\Http\Controllers\Admin\DivisionController@store`
     - `PUT|PATCH /admin/divisi/{division}` (`admin.divisions.update`) → `App\Http\Controllers\Admin\DivisionController@update`
@@ -168,7 +172,7 @@ for the Dana OSIS admin feature (Issue #39).
   mobile overlay (`resources/js/components/admin-navigation.tsx`):
     1. `Beranda` (`/admin`, `admin.dashboard`)
     2. `Beranda Media` (`/admin/beranda-media`, `admin.homepage-media.index`)
-    3. `Pilar` (upcoming, `href: null`, non-interactive `Segera` badge)
+    3. `Pilar` (`/admin/pilar`, `admin.pillars.index`)
     4. `Divisi` (`/admin/divisi`, `admin.divisions.index`)
     5. `Anggota` (`/admin/anggota`, `admin.members.index`)
     6. `Berita` (`/admin/berita`, `admin.news.index`)
@@ -209,13 +213,13 @@ for the Dana OSIS admin feature (Issue #39).
       registered routes: `Tambah Divisi Baru` (`admin.divisions.index`), `Tambah Anggota Baru`
       (`admin.members.index`), `Publikasikan Berita` (`admin.news.index`), `Unggah Galeri`
       (`admin.gallery.index`), and `Ganti Foto Hero & Banner Beranda` (`admin.homepage-media.index`).
-    - Divisi, Anggota, Berita, and Galeri now resolve to live CRUD pages. Until its
+    - Divisi, Anggota, Berita, Galeri, and Pilar now resolve to live CRUD pages. Until its
       CRUD issue ships, `Ganti Foto Hero & Banner Beranda` is served by the single
       reusable `App\Http\Controllers\Admin\ModulePlaceholderController` and
       `resources/js/pages/admin/module-placeholder.tsx`, which inform the administrator
       that the module is not yet available without exposing forms or mutations.
-    - Full CRUD functionality remains scheduled for future issues: Pilar (#37),
-      Beranda Media (#38), and Dana OSIS (#39).
+    - Full CRUD functionality remains scheduled for future issues: Beranda Media (#38)
+      and Dana OSIS (#39).
 
 ## Admin shell and dashboard
 
@@ -227,7 +231,7 @@ for the Dana OSIS admin feature (Issue #39).
   mobile overlay (`resources/js/components/admin-navigation.tsx`):
     1. `Beranda` (`/admin`, `admin.dashboard`)
     2. `Beranda Media` (`/admin/beranda-media`, `admin.homepage-media.index`)
-    3. `Pilar` (upcoming, `href: null`, non-interactive `Segera` badge)
+    3. `Pilar` (`/admin/pilar`, `admin.pillars.index`)
     4. `Divisi` (`/admin/divisi`, `admin.divisions.index`)
     5. `Anggota` (`/admin/anggota`, `admin.members.index`)
     6. `Berita` (`/admin/berita`, `admin.news.index`)
@@ -268,13 +272,13 @@ for the Dana OSIS admin feature (Issue #39).
       registered routes: `Tambah Divisi Baru` (`admin.divisions.index`), `Tambah Anggota Baru`
       (`admin.members.index`), `Publikasikan Berita` (`admin.news.index`), `Unggah Galeri`
       (`admin.gallery.index`), and `Ganti Foto Hero & Banner Beranda` (`admin.homepage-media.index`).
-    - Divisi, Anggota, Berita, and Galeri resolve to live CRUD pages. Until its CRUD
+    - Divisi, Anggota, Berita, Galeri, and Pilar resolve to live CRUD pages. Until its CRUD
       issue ships, `Ganti Foto Hero & Banner Beranda` is served by the single reusable
       `App\Http\Controllers\Admin\ModulePlaceholderController` and
       `resources/js/pages/admin/module-placeholder.tsx`, which inform the administrator
       that the module is not yet available without exposing forms or mutations.
     - Full CRUD functionality for remaining modules remains scheduled for future
-      issues: Pilar (#37), Beranda Media (#38), and Dana OSIS (#39).
+      issues: Beranda Media (#38) and Dana OSIS (#39).
 
 ## Admin Divisi CRUD
 
@@ -465,6 +469,81 @@ Authenticated administrators manage gallery documentation under `/admin/galeri`:
   pagination, `image_url` accessor, and placeholder fallback. Updated titles and
   descriptions are reflected, replaced images resolve to the new file, and deleted
   items disappear from the public listing.
+
+## Admin Pilar CRUD
+
+Authenticated administrators manage organizational pillars under `/admin/pilar`:
+
+- **Routes & controller**: `GET /admin/pilar` (`admin.pillars.index`),
+  `POST /admin/pilar` (`admin.pillars.store`),
+  `PUT|PATCH /admin/pilar/{pillar}` (`admin.pillars.update`), and
+  `DELETE /admin/pilar/{pillar}` (`admin.pillars.destroy`) are served by
+  `App\Http\Controllers\Admin\PillarController`, backed by
+  `App\Http\Requests\Admin\StorePillarRequest` and
+  `App\Http\Requests\Admin\UpdatePillarRequest` (sharing validation via
+  `App\Concerns\PillarValidationRules`). Route model binding uses the numeric
+  primary key.
+- **Listing & ordering**: `index` renders `admin/pillars/index`
+  (`resources/js/pages/admin/pillars/index.tsx`) as a responsive card grid ordered
+  by `sort_order ASC, id ASC`. Equal `sort_order` values are allowed and always
+  tie-break by `id`, matching the public Beranda order. The page exposes
+  `avatar_url` per pillar plus a `memberPhotos` picker list (`id`, `name`,
+  `photo_url` only) limited to members whose stored member photo exists on the
+  public disk. No `avatar_path` or `photo_path` value reaches the browser.
+- **Validation**:
+    - `title`: trimmed, `required`, `string`, `max:191` (`Pillar::MAX_TITLE_LENGTH`,
+      matching the `VARCHAR(191)` column).
+    - `description`: trimmed, `required`, `string`, `max:5000`
+      (`Pillar::MAX_DESCRIPTION_LENGTH`, safely within the non-nullable `TEXT` column).
+    - `sort_order`: trimmed, `required`, `integer`, `min:1`, `max:4294967295`
+      matching the unsigned integer column. Duplicate values are permitted.
+    - `avatar_path` (icon): optional uploaded raster image validated with
+      `App\Rules\ImageUploadRules::optional()`: `jpg`, `jpeg`, `png`, `webp` only,
+      maximum 5 MB / `5120` KB, dimensions `1x1`–`8192x8192`. SVG, spoofed MIME
+      types or extensions, invalid image bytes, external URLs, base64 data URIs,
+      and manually supplied storage path strings are rejected.
+    - `source_member_id`: optional member photo selection validated with
+      `exists:members,id` plus a server-side check that the member owns a managed
+      `osis/members/...` photo that exists on the public disk.
+    - Submitting an uploaded icon and `source_member_id` together is rejected with
+      an Indonesian error on `source_member_id`; the request never silently picks
+      one source.
+- **Icon sources and copying**:
+    - **Upload**: `App\Actions\Media\StoreImage` stores the file under
+      `osis/pillars/{uuid}.{ext}` (`MediaDirectory::Pillars`) and the relative path
+      is persisted in `pillars.avatar_path`.
+    - **Member photo**: the server loads the selected `Member`, reads its stored
+      `photo_path`, verifies it is an existing managed file inside
+      `MediaDirectory::Members`, then copies it with
+      `App\Actions\Media\CopyImage` into a new uniquely named file under
+      `osis/pillars/{uuid}.{ext}`. The extension is detected from the actual image
+      bytes. Only the copied path is persisted, so the member's original
+      `photo_path` is never assigned to `pillars.avatar_path`.
+    - **No icon**: `avatar_path` is nullable. Creating or updating without an icon
+      preserves the column null/current value, and `Pillar::avatar_url` falls back
+      to `/images/image-placeholder.svg`. There is no icon-removal-only action.
+- **Lifecycle & transaction safety**:
+    - Create, update, and delete persistence run inside `DB::transaction()`.
+      `StoreImage` and `CopyImage` register `DB::afterRollBack(...)` cleanup, and
+      the controller also deletes a newly created file when persistence fails, so
+      no orphan upload or copy remains and the previous icon is preserved.
+    - On replacement, the new file is created first and the database reference is
+      updated inside the transaction. `App\Concerns\ManagesImageFiles` deletes the
+      previous pillar file inside `DB::afterCommit()` only when no remaining pillar
+      references the same path.
+    - The update flow registers an `imageCommitted` after-commit flag before any
+      model cleanup callback, so an after-commit cleanup failure cannot delete the
+      newly committed icon. Deletion only removes the pillar's own managed file
+      after the record is deleted.
+    - **File independence**: a pillar created from a member photo always has a
+      different `avatar_path`. Replacing or deleting the member photo does not
+      change the pillar icon, deleting the pillar does not remove the member photo,
+      and replacing or deleting the pillar icon does not touch the member file.
+- **Public homepage integration**: `HomeController` keeps reading pillars ordered by
+  `sort_order ASC, id ASC` and exposes only `id`, `title`, `description`, and
+  `avatar_url`, so new pillars, edited text/order, uploaded icons, copied member
+  icons, and deletions appear immediately on public Beranda while missing icons keep
+  the shared placeholder fallback.
 
 ## Administrator account settings
 
