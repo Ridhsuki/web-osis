@@ -785,14 +785,16 @@ using `RefreshDatabase` (`tests/Pest.php`):
       error pages.
 - **Database configurations (MySQL 8.4 and SQLite)**:
     - `phpunit.xml` sets `DB_CONNECTION=mysql` and `DB_DATABASE=web_osis_test` as the
-      primary test configuration, matching the `mysql` (`mysql:8.4`) CI job in
+      primary test database, matching the `mysql` (`mysql:8.4`) CI job in
       `.github/workflows/tests.yml`.
-    - `.github/workflows/tests.yml` also runs the full suite under `DB_CONNECTION=sqlite`
-      (`:memory:`), and local suites support file-backed SQLite
-      (`DB_CONNECTION=sqlite DB_DATABASE=/path/to/test.sqlite php artisan test`) when
-      testing persistent SQLite connection behavior across requests.
-    - Every public test must execute identically across both engines without engine-based
-      skips or conditional assertions.
+    - `.github/workflows/tests.yml` runs the full suite against a file-backed SQLite
+      database (`DB_CONNECTION=sqlite`, `DB_DATABASE=${{ runner.temp }}/web_osis_test.sqlite`,
+      `DB_FOREIGN_KEYS=true`) so connections persist reliably across Inertia requests.
+    - Run the same file-backed SQLite setup locally with a dedicated temporary database
+      file and foreign-key enforcement enabled:
+      `touch /tmp/web_osis_test.sqlite && DB_CONNECTION=sqlite DB_DATABASE=/tmp/web_osis_test.sqlite DB_FOREIGN_KEYS=true php artisan test --compact`
+    - Every test must execute consistently across both MySQL 8.4 and SQLite without
+      engine-based skips or conditional assertions.
 - **Search normalization and cross-engine expectations**:
     - `App\Concerns\FiltersMembers::applyMemberSearch()` trims/caps `q` to 100
       characters, lowercases with `mb_strtolower(..., 'UTF-8')`, escapes `%`, `_`, and `!`

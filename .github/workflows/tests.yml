@@ -141,7 +141,8 @@ jobs:
 
     env:
       DB_CONNECTION: sqlite
-      DB_DATABASE: ':memory:'
+      DB_DATABASE: ${{ runner.temp }}/web_osis_test.sqlite
+      DB_FOREIGN_KEYS: 'true'
 
     steps:
       - name: Checkout code
@@ -180,6 +181,16 @@ jobs:
 
       - name: Verify Vite manifest
         run: test -f public/build/manifest.json
+
+      - name: Prepare SQLite database
+        run: |
+          mkdir -p "$(dirname "$DB_DATABASE")"
+          : > "$DB_DATABASE"
+          chmod u+rw "$DB_DATABASE"
+          test -w "$DB_DATABASE"
+
+      - name: Run migrations
+        run: php artisan migrate --force
 
       - name: Run test suite
         run: php artisan test --compact
