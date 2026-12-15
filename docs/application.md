@@ -788,7 +788,7 @@ using `RefreshDatabase` (`tests/Pest.php`):
       primary test database, matching the `mysql` (`mysql:8.4`) CI job in
       `.github/workflows/tests.yml`.
     - `.github/workflows/tests.yml` runs the full suite against a file-backed SQLite
-      database (`DB_CONNECTION=sqlite`, `DB_DATABASE=${{ runner.temp }}/web_osis_test.sqlite`,
+      database (`DB_CONNECTION=sqlite`, `DB_DATABASE=$RUNNER_TEMP/web_osis_test.sqlite`,
       `DB_FOREIGN_KEYS=true`) so connections persist reliably across Inertia requests.
     - Run the same file-backed SQLite setup locally with a dedicated temporary database
       file and foreign-key enforcement enabled:

@@ -141,7 +141,6 @@ jobs:
 
     env:
       DB_CONNECTION: sqlite
-      DB_DATABASE: ${{ runner.temp }}/web_osis_test.sqlite
       DB_FOREIGN_KEYS: 'true'
 
     steps:
@@ -184,10 +183,12 @@ jobs:
 
       - name: Prepare SQLite database
         run: |
-          mkdir -p "$(dirname "$DB_DATABASE")"
-          : > "$DB_DATABASE"
-          chmod u+rw "$DB_DATABASE"
-          test -w "$DB_DATABASE"
+          sqlite_path="${RUNNER_TEMP}/web_osis_test.sqlite"
+          mkdir -p "$(dirname "$sqlite_path")"
+          : > "$sqlite_path"
+          chmod u+rw "$sqlite_path"
+          test -w "$sqlite_path"
+          echo "DB_DATABASE=${sqlite_path}" >> "$GITHUB_ENV"
 
       - name: Run migrations
         run: php artisan migrate --force
