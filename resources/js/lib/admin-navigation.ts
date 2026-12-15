@@ -13,6 +13,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { dashboard } from '@/routes/admin';
 import { index as divisionsIndex } from '@/routes/admin/divisions';
+import { index as financeIndex } from '@/routes/admin/finance';
 import { index as galleryIndex } from '@/routes/admin/gallery';
 import { index as homepageMediaIndex } from '@/routes/admin/homepage-media';
 import { index as membersIndex } from '@/routes/admin/members';
@@ -33,9 +34,7 @@ export type AdminNavigationItem = {
 /**
  * Canonical admin navigation approved in issue #32, in prototype order.
  *
- * `Beranda Media`, `Pilar`, `Divisi`, `Anggota`, `Berita`, and `Galeri`
- * resolve to their authenticated live CRUD pages. `Dana OSIS` remains `null`
- * until issue #39 registers its routes, so the shell never renders a dead link.
+ * All eight admin modules resolve to their authenticated live pages.
  */
 export const adminNavigation: AdminNavigationItem[] = [
     {
@@ -84,7 +83,7 @@ export const adminNavigation: AdminNavigationItem[] = [
         label: 'Dana OSIS',
         description: 'Pemasukan, pengeluaran, dan saldo',
         icon: Wallet,
-        href: null,
+        href: financeIndex.url(),
     },
 ];
 

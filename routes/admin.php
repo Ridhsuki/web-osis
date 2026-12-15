@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DivisionController;
+use App\Http\Controllers\Admin\FinanceTransactionController;
 use App\Http\Controllers\Admin\GalleryItemController;
 use App\Http\Controllers\Admin\HomepageMediaController;
 use App\Http\Controllers\Admin\MemberController;
@@ -36,3 +37,7 @@ Route::get('/galeri', [GalleryItemController::class, 'index'])->name('gallery.in
 Route::post('/galeri', [GalleryItemController::class, 'store'])->name('gallery.store');
 Route::match(['put', 'patch'], '/galeri/{galleryItem}', [GalleryItemController::class, 'update'])->name('gallery.update');
 Route::delete('/galeri/{galleryItem}', [GalleryItemController::class, 'destroy'])->name('gallery.destroy');
+Route::get('/dana-osis', [FinanceTransactionController::class, 'index'])->name('finance.index');
+Route::post('/dana-osis', [FinanceTransactionController::class, 'store'])->name('finance.store');
+Route::match(['put', 'patch'], '/dana-osis/{financeTransaction}', [FinanceTransactionController::class, 'update'])->name('finance.update');
+Route::delete('/dana-osis/{financeTransaction}', [FinanceTransactionController::class, 'destroy'])->name('finance.destroy');
