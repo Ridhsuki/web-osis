@@ -30,6 +30,10 @@ class NewsArticle extends Model
     /** @use HasFactory<NewsArticleFactory> */
     use GeneratesUniqueSlug, HasFactory, ManagesImageFiles;
 
+    public const int MAX_TITLE_LENGTH = 255;
+
+    public const int MAX_CONTENT_LENGTH = 50000;
+
     /**
      * Automatically generate a unique slug on create when no explicit slug was provided.
      */
