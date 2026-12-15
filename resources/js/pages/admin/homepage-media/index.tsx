@@ -50,6 +50,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { useDialogReturnFocus } from '@/hooks/use-dialog-return-focus';
 import {
     createAdminRequestErrorHandlers,
     notifyAdminValidationError,
@@ -130,7 +131,10 @@ function SlotPreviewCard({
     description: string;
     previewClassName: string;
     hasLibraryItems: boolean;
-    onAddNew: (defaultPosition: HomepageSlotKey) => void;
+    onAddNew: (
+        defaultPosition: HomepageSlotKey,
+        trigger?: HTMLElement | null,
+    ) => void;
     onJumpToLibrary: () => void;
 }) {
     const isHero = slotKey === 'hero';
@@ -179,7 +183,9 @@ function SlotPreviewCard({
                         <Button
                             type="button"
                             size="sm"
-                            onClick={() => onAddNew(slotKey)}
+                            onClick={(event) =>
+                                onAddNew(slotKey, event.currentTarget)
+                            }
                             data-test={`change-slot-${slotKey}-button`}
                             className="h-auto rounded-full bg-brand px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-brand-hover focus-visible:ring-brand/40"
                         >
@@ -279,6 +285,13 @@ export default function AdminHomepageMediaIndex({
     const [activatingKey, setActivatingKey] = useState<string | null>(null);
 
     const librarySectionRef = useRef<HTMLElement | null>(null);
+    const createButtonRef = useRef<HTMLButtonElement | null>(null);
+    const formDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
+    const deleteDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
 
     const form = useForm<HomepageMediaFormData>({
         title: '',
@@ -305,7 +318,9 @@ export default function AdminHomepageMediaIndex({
 
     const openCreateModal = (
         defaultPosition: HomepageSlotKey = 'hero',
+        trigger?: HTMLElement | null,
     ): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingItem(null);
         setImageSource('upload');
         setImageSourceError(null);
@@ -320,7 +335,11 @@ export default function AdminHomepageMediaIndex({
         setFormModalOpen(true);
     };
 
-    const openEditModal = (item: AdminHomepageMediaItem): void => {
+    const openEditModal = (
+        item: AdminHomepageMediaItem,
+        trigger?: HTMLElement | null,
+    ): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingItem(item);
         setImageSource('keep');
         setImageSourceError(null);
@@ -479,7 +498,11 @@ export default function AdminHomepageMediaIndex({
         );
     };
 
-    const openDeleteDialog = (item: AdminHomepageMediaItem): void => {
+    const openDeleteDialog = (
+        item: AdminHomepageMediaItem,
+        trigger?: HTMLElement | null,
+    ): void => {
+        deleteDialogFocus.captureTrigger(trigger);
         deleteForm.clearErrors();
         setDeletingItem(item);
     };
@@ -579,8 +602,11 @@ export default function AdminHomepageMediaIndex({
                     </div>
 
                     <Button
+                        ref={createButtonRef}
                         type="button"
-                        onClick={() => openCreateModal('hero')}
+                        onClick={(event) =>
+                            openCreateModal('hero', event.currentTarget)
+                        }
                         data-test="add-homepage-media-button"
                         className="h-auto w-full rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover focus-visible:ring-brand/40 sm:w-auto"
                     >
@@ -653,7 +679,12 @@ export default function AdminHomepageMediaIndex({
                             action={
                                 <Button
                                     type="button"
-                                    onClick={() => openCreateModal('hero')}
+                                    onClick={(event) =>
+                                        openCreateModal(
+                                            'hero',
+                                            event.currentTarget,
+                                        )
+                                    }
                                     className="h-auto rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:ring-brand/40"
                                 >
                                     <Plus
@@ -838,7 +869,12 @@ export default function AdminHomepageMediaIndex({
                                             type="button"
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => openEditModal(item)}
+                                            onClick={(event) =>
+                                                openEditModal(
+                                                    item,
+                                                    event.currentTarget,
+                                                )
+                                            }
                                             aria-label={`Ubah ${item.title}`}
                                             className="h-auto rounded-full border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand hover:text-brand focus-visible:ring-brand/40"
                                         >
@@ -852,8 +888,11 @@ export default function AdminHomepageMediaIndex({
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            onClick={() =>
-                                                openDeleteDialog(item)
+                                            onClick={(event) =>
+                                                openDeleteDialog(
+                                                    item,
+                                                    event.currentTarget,
+                                                )
                                             }
                                             aria-label={`Hapus ${item.title}`}
                                             className="h-auto rounded-full bg-red-50 px-3.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 hover:text-red-700 focus-visible:ring-red-200"
@@ -888,6 +927,7 @@ export default function AdminHomepageMediaIndex({
             >
                 <DialogContent
                     showCloseButton={!form.processing}
+                    onCloseAutoFocus={formDialogFocus.onCloseAutoFocus}
                     onEscapeKeyDown={(event) => {
                         if (form.processing) {
                             event.preventDefault();
@@ -1275,6 +1315,7 @@ export default function AdminHomepageMediaIndex({
                 processingLabel="Menghapus..."
                 processing={deleteForm.processing}
                 onConfirm={handleDeleteConfirm}
+                onCloseAutoFocus={deleteDialogFocus.onCloseAutoFocus}
                 confirmTestId="confirm-delete-homepage-media-button"
             >
                 {deleteWarningMessage !== null && (

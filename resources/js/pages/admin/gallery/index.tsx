@@ -1,7 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import { ImageIcon, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
     destroy,
     store,
@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useDialogReturnFocus } from '@/hooks/use-dialog-return-focus';
 import { createAdminRequestErrorHandlers } from '@/lib/admin-toast';
 
 type AdminGalleryItem = {
@@ -71,6 +72,13 @@ export default function AdminGalleryIndex({
     const [deletingItem, setDeletingItem] = useState<AdminGalleryItem | null>(
         null,
     );
+    const createButtonRef = useRef<HTMLButtonElement | null>(null);
+    const formDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
+    const deleteDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
 
     const form = useForm<GalleryFormData>({
         title: '',
@@ -80,14 +88,19 @@ export default function AdminGalleryIndex({
 
     const deleteForm = useForm<Record<string, never>>({});
 
-    const openCreateModal = (): void => {
+    const openCreateModal = (trigger?: HTMLElement | null): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingItem(null);
         form.setData({ title: '', description: '', image_path: null });
         form.clearErrors();
         setFormModalOpen(true);
     };
 
-    const openEditModal = (item: AdminGalleryItem): void => {
+    const openEditModal = (
+        item: AdminGalleryItem,
+        trigger?: HTMLElement | null,
+    ): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingItem(item);
         form.setData({
             title: item.title,
@@ -145,7 +158,11 @@ export default function AdminGalleryIndex({
         });
     };
 
-    const openDeleteDialog = (item: AdminGalleryItem): void => {
+    const openDeleteDialog = (
+        item: AdminGalleryItem,
+        trigger?: HTMLElement | null,
+    ): void => {
+        deleteDialogFocus.captureTrigger(trigger);
         deleteForm.clearErrors();
         setDeletingItem(item);
     };
@@ -208,8 +225,11 @@ export default function AdminGalleryIndex({
                     </div>
 
                     <Button
+                        ref={createButtonRef}
                         type="button"
-                        onClick={openCreateModal}
+                        onClick={(event) =>
+                            openCreateModal(event.currentTarget)
+                        }
                         data-test="add-gallery-button"
                         className="h-auto w-full rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover focus-visible:ring-brand/40 sm:w-auto"
                     >
@@ -253,7 +273,9 @@ export default function AdminGalleryIndex({
                             action={
                                 <Button
                                     type="button"
-                                    onClick={openCreateModal}
+                                    onClick={(event) =>
+                                        openCreateModal(event.currentTarget)
+                                    }
                                     className="h-auto rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:ring-brand/40"
                                 >
                                     <Plus
@@ -297,7 +319,12 @@ export default function AdminGalleryIndex({
                                             type="button"
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => openEditModal(item)}
+                                            onClick={(event) =>
+                                                openEditModal(
+                                                    item,
+                                                    event.currentTarget,
+                                                )
+                                            }
                                             aria-label={`Ubah ${item.title}`}
                                             className="h-auto rounded-full border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand hover:text-brand focus-visible:ring-brand/40"
                                         >
@@ -311,8 +338,11 @@ export default function AdminGalleryIndex({
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            onClick={() =>
-                                                openDeleteDialog(item)
+                                            onClick={(event) =>
+                                                openDeleteDialog(
+                                                    item,
+                                                    event.currentTarget,
+                                                )
                                             }
                                             aria-label={`Hapus ${item.title}`}
                                             className="h-auto rounded-full bg-red-50 px-3.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 hover:text-red-700 focus-visible:ring-red-200"
@@ -347,6 +377,7 @@ export default function AdminGalleryIndex({
             >
                 <DialogContent
                     showCloseButton={!form.processing}
+                    onCloseAutoFocus={formDialogFocus.onCloseAutoFocus}
                     onEscapeKeyDown={(event) => {
                         if (form.processing) {
                             event.preventDefault();
@@ -513,6 +544,7 @@ export default function AdminGalleryIndex({
                 processingLabel="Menghapus..."
                 processing={deleteForm.processing}
                 onConfirm={handleDeleteConfirm}
+                onCloseAutoFocus={deleteDialogFocus.onCloseAutoFocus}
                 confirmTestId="confirm-delete-gallery-button"
             />
         </>

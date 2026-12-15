@@ -5,6 +5,7 @@ import Heading from '@/components/heading';
 import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
 import TwoFactorSetupModal from '@/components/two-factor-setup-modal';
 import { Button } from '@/components/ui/button';
+import { useDialogReturnFocus } from '@/hooks/use-dialog-return-focus';
 import { useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
 import { disable, enable } from '@/routes/two-factor';
 
@@ -31,6 +32,10 @@ export default function ManageTwoFactor(props: Props) {
     } = useTwoFactorAuth();
     const [showSetupModal, setShowSetupModal] = useState<boolean>(false);
     const prevTwoFactorEnabled = useRef(twoFactorEnabled);
+    const sectionRef = useRef<HTMLDivElement | null>(null);
+    const setupModalFocus = useDialogReturnFocus({
+        fallbackRef: sectionRef,
+    });
 
     useEffect(() => {
         if (prevTwoFactorEnabled.current && !twoFactorEnabled) {
@@ -45,7 +50,7 @@ export default function ManageTwoFactor(props: Props) {
     }
 
     return (
-        <div className="space-y-6">
+        <div ref={sectionRef} tabIndex={-1} className="space-y-6 outline-none">
             <Heading
                 variant="small"
                 title="Autentikasi Dua Faktor (2FA)"
@@ -90,7 +95,14 @@ export default function ManageTwoFactor(props: Props) {
 
                     <div>
                         {hasSetupData ? (
-                            <Button onClick={() => setShowSetupModal(true)}>
+                            <Button
+                                onClick={(event) => {
+                                    setupModalFocus.captureTrigger(
+                                        event.currentTarget,
+                                    );
+                                    setShowSetupModal(true);
+                                }}
+                            >
                                 <ShieldCheck aria-hidden="true" />
                                 Lanjutkan Pengaturan
                             </Button>
@@ -100,7 +112,15 @@ export default function ManageTwoFactor(props: Props) {
                                 onSuccess={() => setShowSetupModal(true)}
                             >
                                 {({ processing }) => (
-                                    <Button type="submit" disabled={processing}>
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        onClick={(event) =>
+                                            setupModalFocus.captureTrigger(
+                                                event.currentTarget,
+                                            )
+                                        }
+                                    >
                                         {processing
                                             ? 'Menyiapkan...'
                                             : 'Aktifkan 2FA'}
@@ -122,6 +142,7 @@ export default function ManageTwoFactor(props: Props) {
                 clearSetupData={clearSetupData}
                 fetchSetupData={fetchSetupData}
                 errors={errors}
+                onCloseAutoFocus={setupModalFocus.onCloseAutoFocus}
             />
         </div>
     );

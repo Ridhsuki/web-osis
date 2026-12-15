@@ -52,6 +52,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { useDialogReturnFocus } from '@/hooks/use-dialog-return-focus';
 import {
     createAdminRequestErrorHandlers,
     notifyAdminNetworkError,
@@ -151,6 +152,13 @@ export default function AdminMembersIndex({
     const submittedQueryRef = useRef<string | null>(filters.q ?? null);
     const pendingVisitsRef = useRef(0);
     const pendingQueryRef = useRef<string | null>(null);
+    const createButtonRef = useRef<HTMLButtonElement | null>(null);
+    const formDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
+    const deleteDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
 
     const defaultDivisionId =
         divisions.length > 0 ? String(divisions[0].id) : '';
@@ -289,7 +297,8 @@ export default function AdminMembersIndex({
         );
     };
 
-    const openCreateModal = (): void => {
+    const openCreateModal = (trigger?: HTMLElement | null): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingMember(null);
         form.setData({
             name: '',
@@ -303,7 +312,11 @@ export default function AdminMembersIndex({
         setFormModalOpen(true);
     };
 
-    const openEditModal = (member: AdminMember): void => {
+    const openEditModal = (
+        member: AdminMember,
+        trigger?: HTMLElement | null,
+    ): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingMember(member);
         form.setData({
             name: member.name,
@@ -389,7 +402,11 @@ export default function AdminMembersIndex({
         });
     };
 
-    const openDeleteDialog = (member: AdminMember): void => {
+    const openDeleteDialog = (
+        member: AdminMember,
+        trigger?: HTMLElement | null,
+    ): void => {
+        deleteDialogFocus.captureTrigger(trigger);
         deleteForm.clearErrors();
         setDeletingMember(member);
     };
@@ -482,7 +499,9 @@ export default function AdminMembersIndex({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => openEditModal(member)}
+                        onClick={(event) =>
+                            openEditModal(member, event.currentTarget)
+                        }
                         aria-label={`Ubah ${member.name}`}
                         className="rounded-full text-xs font-semibold text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
                     >
@@ -493,7 +512,9 @@ export default function AdminMembersIndex({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => openDeleteDialog(member)}
+                        onClick={(event) =>
+                            openDeleteDialog(member, event.currentTarget)
+                        }
                         aria-label={`Hapus ${member.name}`}
                         className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:ring-red-200"
                     >
@@ -526,8 +547,11 @@ export default function AdminMembersIndex({
                     </div>
 
                     <Button
+                        ref={createButtonRef}
                         type="button"
-                        onClick={openCreateModal}
+                        onClick={(event) =>
+                            openCreateModal(event.currentTarget)
+                        }
                         data-test="add-member-button"
                         className="h-auto w-full rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover focus-visible:ring-brand/40 sm:w-auto"
                     >
@@ -682,7 +706,9 @@ export default function AdminMembersIndex({
                             action={
                                 <Button
                                     type="button"
-                                    onClick={openCreateModal}
+                                    onClick={(event) =>
+                                        openCreateModal(event.currentTarget)
+                                    }
                                     className="h-auto rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:ring-brand/40"
                                 >
                                     <Plus
@@ -760,8 +786,11 @@ export default function AdminMembersIndex({
                                             type="button"
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() =>
-                                                openEditModal(member)
+                                            onClick={(event) =>
+                                                openEditModal(
+                                                    member,
+                                                    event.currentTarget,
+                                                )
                                             }
                                             aria-label={`Ubah ${member.name}`}
                                             className="rounded-full text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
@@ -775,8 +804,11 @@ export default function AdminMembersIndex({
                                             type="button"
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() =>
-                                                openDeleteDialog(member)
+                                            onClick={(event) =>
+                                                openDeleteDialog(
+                                                    member,
+                                                    event.currentTarget,
+                                                )
                                             }
                                             aria-label={`Hapus ${member.name}`}
                                             className="rounded-full text-slate-600 hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-200"
@@ -818,6 +850,7 @@ export default function AdminMembersIndex({
             >
                 <DialogContent
                     showCloseButton={!form.processing}
+                    onCloseAutoFocus={formDialogFocus.onCloseAutoFocus}
                     onEscapeKeyDown={(event) => {
                         if (form.processing) {
                             event.preventDefault();
@@ -1128,6 +1161,7 @@ export default function AdminMembersIndex({
                 processingLabel="Menghapus..."
                 processing={deleteForm.processing}
                 onConfirm={handleDeleteConfirm}
+                onCloseAutoFocus={deleteDialogFocus.onCloseAutoFocus}
                 confirmTestId="confirm-delete-member-button"
             />
         </>

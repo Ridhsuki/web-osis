@@ -8,7 +8,7 @@ import {
     UserRound,
 } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
     destroy,
     store,
@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useDialogReturnFocus } from '@/hooks/use-dialog-return-focus';
 import { createAdminRequestErrorHandlers } from '@/lib/admin-toast';
 
 type AdminPillar = {
@@ -92,6 +93,13 @@ export default function AdminPillarsIndex({
     const [iconSource, setIconSource] = useState<IconSource>('keep');
     const [iconSourceError, setIconSourceError] = useState<string | null>(null);
     const [memberSearch, setMemberSearch] = useState('');
+    const createButtonRef = useRef<HTMLButtonElement | null>(null);
+    const formDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
+    const deleteDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
 
     const form = useForm<PillarFormData>({
         title: '',
@@ -116,7 +124,8 @@ export default function AdminPillarsIndex({
         });
     };
 
-    const openCreateModal = (): void => {
+    const openCreateModal = (trigger?: HTMLElement | null): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingPillar(null);
         setIconSource('keep');
         setIconSourceError(null);
@@ -132,7 +141,11 @@ export default function AdminPillarsIndex({
         setFormModalOpen(true);
     };
 
-    const openEditModal = (pillar: AdminPillar): void => {
+    const openEditModal = (
+        pillar: AdminPillar,
+        trigger?: HTMLElement | null,
+    ): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingPillar(pillar);
         setIconSource('keep');
         setIconSourceError(null);
@@ -253,7 +266,11 @@ export default function AdminPillarsIndex({
         });
     };
 
-    const openDeleteDialog = (pillar: AdminPillar): void => {
+    const openDeleteDialog = (
+        pillar: AdminPillar,
+        trigger?: HTMLElement | null,
+    ): void => {
+        deleteDialogFocus.captureTrigger(trigger);
         deleteForm.clearErrors();
         setDeletingPillar(pillar);
     };
@@ -322,8 +339,11 @@ export default function AdminPillarsIndex({
                     </div>
 
                     <Button
+                        ref={createButtonRef}
                         type="button"
-                        onClick={openCreateModal}
+                        onClick={(event) =>
+                            openCreateModal(event.currentTarget)
+                        }
                         data-test="add-pillar-button"
                         className="h-auto w-full rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover focus-visible:ring-brand/40 sm:w-auto"
                     >
@@ -367,7 +387,9 @@ export default function AdminPillarsIndex({
                             action={
                                 <Button
                                     type="button"
-                                    onClick={openCreateModal}
+                                    onClick={(event) =>
+                                        openCreateModal(event.currentTarget)
+                                    }
                                     className="h-auto rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:ring-brand/40"
                                 >
                                     <Plus
@@ -421,7 +443,12 @@ export default function AdminPillarsIndex({
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        onClick={() => openEditModal(pillar)}
+                                        onClick={(event) =>
+                                            openEditModal(
+                                                pillar,
+                                                event.currentTarget,
+                                            )
+                                        }
                                         aria-label={`Ubah ${pillar.title}`}
                                         className="h-auto rounded-full border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand hover:text-brand focus-visible:ring-brand/40"
                                     >
@@ -435,7 +462,12 @@ export default function AdminPillarsIndex({
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        onClick={() => openDeleteDialog(pillar)}
+                                        onClick={(event) =>
+                                            openDeleteDialog(
+                                                pillar,
+                                                event.currentTarget,
+                                            )
+                                        }
                                         aria-label={`Hapus ${pillar.title}`}
                                         className="h-auto rounded-full bg-red-50 px-3.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 hover:text-red-700 focus-visible:ring-red-200"
                                     >
@@ -462,6 +494,7 @@ export default function AdminPillarsIndex({
             >
                 <DialogContent
                     showCloseButton={!form.processing}
+                    onCloseAutoFocus={formDialogFocus.onCloseAutoFocus}
                     onEscapeKeyDown={(event) => {
                         if (form.processing) {
                             event.preventDefault();
@@ -866,6 +899,7 @@ export default function AdminPillarsIndex({
                 processingLabel="Menghapus..."
                 processing={deleteForm.processing}
                 onConfirm={handleDeleteConfirm}
+                onCloseAutoFocus={deleteDialogFocus.onCloseAutoFocus}
                 confirmTestId="confirm-delete-pillar-button"
             />
         </>

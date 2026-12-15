@@ -48,6 +48,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { useDialogReturnFocus } from '@/hooks/use-dialog-return-focus';
 import {
     createAdminRequestErrorHandlers,
     notifyAdminNetworkError,
@@ -164,6 +165,13 @@ export default function AdminFinanceIndex({
     const submittedQueryRef = useRef<string | null>(filters.q ?? null);
     const pendingVisitsRef = useRef(0);
     const pendingQueryRef = useRef<string | null>(null);
+    const createButtonRef = useRef<HTMLButtonElement | null>(null);
+    const formDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
+    const deleteDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
 
     const defaultTransactionType: TransactionTypeValue =
         transaction_types[0]?.value ?? 'income';
@@ -306,7 +314,8 @@ export default function AdminFinanceIndex({
         );
     };
 
-    const openCreateModal = (): void => {
+    const openCreateModal = (trigger?: HTMLElement | null): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingTransaction(null);
         form.setData({
             transaction_date: default_transaction_date,
@@ -319,7 +328,11 @@ export default function AdminFinanceIndex({
         setFormModalOpen(true);
     };
 
-    const openEditModal = (transaction: AdminFinanceTransaction): void => {
+    const openEditModal = (
+        transaction: AdminFinanceTransaction,
+        trigger?: HTMLElement | null,
+    ): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingTransaction(transaction);
         form.setData({
             transaction_date: transaction.transaction_date,
@@ -409,7 +422,11 @@ export default function AdminFinanceIndex({
         });
     };
 
-    const openDeleteDialog = (transaction: AdminFinanceTransaction): void => {
+    const openDeleteDialog = (
+        transaction: AdminFinanceTransaction,
+        trigger?: HTMLElement | null,
+    ): void => {
+        deleteDialogFocus.captureTrigger(trigger);
         deleteForm.clearErrors();
         setDeletingTransaction(transaction);
     };
@@ -528,7 +545,9 @@ export default function AdminFinanceIndex({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => openEditModal(transaction)}
+                        onClick={(event) =>
+                            openEditModal(transaction, event.currentTarget)
+                        }
                         aria-label={`Ubah transaksi ${transaction.category}`}
                         className="rounded-full text-xs font-semibold text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
                     >
@@ -539,7 +558,9 @@ export default function AdminFinanceIndex({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => openDeleteDialog(transaction)}
+                        onClick={(event) =>
+                            openDeleteDialog(transaction, event.currentTarget)
+                        }
                         aria-label={`Hapus transaksi ${transaction.category}`}
                         className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:ring-red-200"
                     >
@@ -573,8 +594,11 @@ export default function AdminFinanceIndex({
                     </div>
 
                     <Button
+                        ref={createButtonRef}
                         type="button"
-                        onClick={openCreateModal}
+                        onClick={(event) =>
+                            openCreateModal(event.currentTarget)
+                        }
                         data-test="add-transaction-button"
                         className="h-auto w-full rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover focus-visible:ring-brand/40 sm:w-auto"
                     >
@@ -863,7 +887,9 @@ export default function AdminFinanceIndex({
                             action={
                                 <Button
                                     type="button"
-                                    onClick={openCreateModal}
+                                    onClick={(event) =>
+                                        openCreateModal(event.currentTarget)
+                                    }
                                     className="h-auto rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:ring-brand/40"
                                 >
                                     <Plus
@@ -977,8 +1003,11 @@ export default function AdminFinanceIndex({
                                             type="button"
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() =>
-                                                openEditModal(transaction)
+                                            onClick={(event) =>
+                                                openEditModal(
+                                                    transaction,
+                                                    event.currentTarget,
+                                                )
                                             }
                                             aria-label={`Ubah transaksi ${transaction.category}`}
                                             className="rounded-full text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
@@ -992,8 +1021,11 @@ export default function AdminFinanceIndex({
                                             type="button"
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() =>
-                                                openDeleteDialog(transaction)
+                                            onClick={(event) =>
+                                                openDeleteDialog(
+                                                    transaction,
+                                                    event.currentTarget,
+                                                )
                                             }
                                             aria-label={`Hapus transaksi ${transaction.category}`}
                                             className="rounded-full text-slate-600 hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-200"
@@ -1036,6 +1068,7 @@ export default function AdminFinanceIndex({
             >
                 <DialogContent
                     showCloseButton={!form.processing}
+                    onCloseAutoFocus={formDialogFocus.onCloseAutoFocus}
                     onEscapeKeyDown={(event) => {
                         if (form.processing) {
                             event.preventDefault();
@@ -1324,6 +1357,7 @@ export default function AdminFinanceIndex({
                 processingLabel="Menghapus..."
                 processing={deleteForm.processing}
                 onConfirm={handleDeleteConfirm}
+                onCloseAutoFocus={deleteDialogFocus.onCloseAutoFocus}
                 confirmTestId="confirm-delete-transaction-button"
             >
                 {deletingTransaction !== null && (

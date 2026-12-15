@@ -26,6 +26,7 @@ export type ConfirmDialogProps = {
     confirmTestId?: string;
     cancelTestId?: string;
     preventDismissWhileProcessing?: boolean;
+    onCloseAutoFocus?: (event: Event) => void;
 };
 
 /**
@@ -49,6 +50,7 @@ export function ConfirmDialog({
     confirmTestId,
     cancelTestId,
     preventDismissWhileProcessing = true,
+    onCloseAutoFocus,
 }: ConfirmDialogProps) {
     const isLocked = processing && preventDismissWhileProcessing;
 
@@ -72,6 +74,7 @@ export function ConfirmDialog({
         <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogContent
                 showCloseButton={!isLocked}
+                onCloseAutoFocus={onCloseAutoFocus}
                 onEscapeKeyDown={(event) => {
                     if (isLocked) {
                         event.preventDefault();

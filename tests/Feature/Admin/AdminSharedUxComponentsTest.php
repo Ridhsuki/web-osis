@@ -17,31 +17,31 @@ test('all seven admin modules adopt shared ux components without duplicated boil
     $modules = [
         'divisions' => [
             'path' => resource_path('js/pages/admin/divisions/index.tsx'),
-            'required' => ['ConfirmDialog', 'DataTable', 'EmptyState', 'FormErrorSummary', 'MobileCardList', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers'],
+            'required' => ['ConfirmDialog', 'DataTable', 'EmptyState', 'FormErrorSummary', 'MobileCardList', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers', 'useDialogReturnFocus', 'onCloseAutoFocus'],
         ],
         'members' => [
             'path' => resource_path('js/pages/admin/members/index.tsx'),
-            'required' => ['ConfirmDialog', 'DataTable', 'EmptyState', 'FormErrorSummary', 'ImageUploadField', 'MobileCardList', 'Pagination', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers'],
+            'required' => ['ConfirmDialog', 'DataTable', 'EmptyState', 'FormErrorSummary', 'ImageUploadField', 'MobileCardList', 'Pagination', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers', 'useDialogReturnFocus', 'onCloseAutoFocus'],
         ],
         'news' => [
             'path' => resource_path('js/pages/admin/news/index.tsx'),
-            'required' => ['ConfirmDialog', 'DataTable', 'EmptyState', 'FormErrorSummary', 'ImageUploadField', 'MobileCardList', 'Pagination', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers'],
+            'required' => ['ConfirmDialog', 'DataTable', 'EmptyState', 'FormErrorSummary', 'ImageUploadField', 'MobileCardList', 'Pagination', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers', 'useDialogReturnFocus', 'onCloseAutoFocus'],
         ],
         'gallery' => [
             'path' => resource_path('js/pages/admin/gallery/index.tsx'),
-            'required' => ['ConfirmDialog', 'EmptyState', 'FormErrorSummary', 'ImageUploadField', 'MobileCardList', 'Pagination', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers'],
+            'required' => ['ConfirmDialog', 'EmptyState', 'FormErrorSummary', 'ImageUploadField', 'MobileCardList', 'Pagination', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers', 'useDialogReturnFocus', 'onCloseAutoFocus'],
         ],
         'pillars' => [
             'path' => resource_path('js/pages/admin/pillars/index.tsx'),
-            'required' => ['ConfirmDialog', 'EmptyState', 'FormErrorSummary', 'ImageUploadField', 'MobileCardList', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers'],
+            'required' => ['ConfirmDialog', 'EmptyState', 'FormErrorSummary', 'ImageUploadField', 'MobileCardList', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers', 'useDialogReturnFocus', 'onCloseAutoFocus'],
         ],
         'homepage-media' => [
             'path' => resource_path('js/pages/admin/homepage-media/index.tsx'),
-            'required' => ['ConfirmDialog', 'EmptyState', 'FormErrorSummary', 'ImageUploadField', 'MobileCardList', 'Pagination', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers'],
+            'required' => ['ConfirmDialog', 'EmptyState', 'FormErrorSummary', 'ImageUploadField', 'MobileCardList', 'Pagination', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers', 'useDialogReturnFocus', 'onCloseAutoFocus'],
         ],
         'finance' => [
             'path' => resource_path('js/pages/admin/finance/index.tsx'),
-            'required' => ['ConfirmDialog', 'DataTable', 'EmptyState', 'FormErrorSummary', 'MobileCardList', 'Pagination', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers'],
+            'required' => ['ConfirmDialog', 'DataTable', 'EmptyState', 'FormErrorSummary', 'MobileCardList', 'Pagination', 'ProcessingButton', 'getFieldErrorProps', 'createAdminRequestErrorHandlers', 'useDialogReturnFocus', 'onCloseAutoFocus'],
         ],
     ];
 

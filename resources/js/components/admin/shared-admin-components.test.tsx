@@ -16,6 +16,7 @@ import {
 } from '@/components/admin';
 import InputError, { getFieldErrorProps } from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
+import { restoreControlledDialogFocus } from '@/hooks/use-dialog-return-focus';
 import { syncObjectUrl, useObjectUrl } from '@/hooks/use-object-url';
 
 const hookState = vi.hoisted(() => ({
@@ -78,15 +79,18 @@ vi.mock('@/components/ui/dialog', () => ({
         children,
         showCloseButton,
         onEscapeKeyDown,
+        onCloseAutoFocus,
     }: {
         children: ReactNode;
         showCloseButton?: boolean;
         onEscapeKeyDown?: (event: { preventDefault: () => void }) => void;
+        onCloseAutoFocus?: (event: Event) => void;
     }) => (
         <div
             role="dialog"
             data-show-close={String(showCloseButton)}
             data-has-escape-handler={String(Boolean(onEscapeKeyDown))}
+            data-has-close-autofocus={String(Boolean(onCloseAutoFocus))}
         >
             {children}
         </div>
@@ -578,5 +582,50 @@ describe('EmptyState, Pagination, DataTable, MobileCardList, FormErrorSummary, I
         expect(html).toContain('aria-describedby="admin-password-error"');
         expect(html).toContain('aria-hidden="true"');
         expect(html).toContain('min-w-11');
+    });
+
+    it('restores controlled dialog focus to a connected trigger or falls back safely', () => {
+        const triggerFocus = vi.fn();
+        const fallbackFocus = vi.fn();
+
+        expect(
+            restoreControlledDialogFocus(
+                { isConnected: true, focus: triggerFocus },
+                { isConnected: true, focus: fallbackFocus },
+            ),
+        ).toBe(true);
+        expect(triggerFocus).toHaveBeenCalledTimes(1);
+        expect(fallbackFocus).not.toHaveBeenCalled();
+
+        expect(
+            restoreControlledDialogFocus(
+                { isConnected: false, focus: triggerFocus },
+                { isConnected: true, focus: fallbackFocus },
+            ),
+        ).toBe(true);
+        expect(triggerFocus).toHaveBeenCalledTimes(1);
+        expect(fallbackFocus).toHaveBeenCalledTimes(1);
+
+        expect(
+            restoreControlledDialogFocus(
+                { isConnected: false, focus: triggerFocus },
+                { isConnected: false, focus: fallbackFocus },
+            ),
+        ).toBe(false);
+    });
+
+    it('forwards onCloseAutoFocus in ConfirmDialog to DialogContent', () => {
+        const html = renderToStaticMarkup(
+            <ConfirmDialog
+                open={true}
+                onOpenChange={() => {}}
+                title="Hapus?"
+                description="Konfirmasi."
+                onConfirm={() => {}}
+                onCloseAutoFocus={() => {}}
+            />,
+        );
+
+        expect(html).toContain('data-has-close-autofocus="true"');
     });
 });
