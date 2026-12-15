@@ -252,10 +252,14 @@ export default function AdminNewsIndex({
     const handleFormSubmit = (event: FormEvent<HTMLFormElement>): void => {
         event.preventDefault();
 
-        const targetUrl =
-            editingArticle !== null
-                ? update.form(editingArticle.slug).action
-                : store.url();
+        const isEditing = editingArticle !== null;
+        const targetUrl = isEditing
+            ? update.url(editingArticle.slug)
+            : store.url();
+
+        form.transform((data) =>
+            isEditing ? { ...data, _method: 'PUT' } : data,
+        );
 
         form.post(targetUrl, {
             forceFormData: true,

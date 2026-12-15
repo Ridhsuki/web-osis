@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Media\DeleteImage;
 use App\Actions\Media\ResolveImageUrl;
 use App\Actions\Media\StoreImage;
 use App\Enums\MediaDirectory;
@@ -442,6 +443,83 @@ test('replacing a news cover image deletes the previous file after commit', func
         ->and($article->image_path)->toEndWith('.png')
         ->and(Storage::disk('public')->exists($oldPath))->toBeFalse()
         ->and(Storage::disk('public')->exists((string) $article->image_path))->toBeTrue();
+});
+
+test('an ordinary POST to the news update URL is rejected without method spoofing', function () {
+    $user = User::factory()->create();
+
+    $article = NewsArticle::factory()->create([
+        'title' => 'Berita Tanpa Spoofing',
+        'slug' => 'berita-tanpa-spoofing',
+        'published_date' => '2026-07-16',
+        'content' => 'Konten awal.',
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('admin.news.update', $article), [
+            'title' => 'Berita Diubah Tanpa Spoofing',
+            'published_date' => '2026-07-17',
+            'content' => 'Konten diubah tanpa spoofing.',
+        ])
+        ->assertMethodNotAllowed();
+
+    $article->refresh();
+
+    expect($article->title)->toBe('Berita Tanpa Spoofing')
+        ->and($article->content)->toBe('Konten awal.');
+});
+
+test('after-commit cleanup failure does not delete the committed replacement image', function () {
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+    $oldPath = app(StoreImage::class)->handle(
+        UploadedFile::fake()->image('old-cover.jpg', 800, 450),
+        MediaDirectory::News,
+    );
+
+    $article = NewsArticle::factory()->create([
+        'title' => 'Berita Bersih',
+        'slug' => 'berita-bersih',
+        'published_date' => '2026-07-18',
+        'content' => 'Konten bersih.',
+        'image_path' => $oldPath,
+    ]);
+
+    $this->app->instance(DeleteImage::class, new class($oldPath) extends DeleteImage
+    {
+        public function __construct(private readonly string $failingPath) {}
+
+        public function handle(?string $path): bool
+        {
+            if ($path === $this->failingPath) {
+                throw new RuntimeException('Simulated after-commit cleanup failure');
+            }
+
+            return parent::handle($path);
+        }
+    });
+
+    try {
+        $this->withoutExceptionHandling()
+            ->actingAs($user)
+            ->post(route('admin.news.update', $article), [
+                '_method' => 'PUT',
+                'title' => 'Berita Bersih Diperbarui',
+                'published_date' => '2026-07-19',
+                'content' => 'Konten bersih diperbarui.',
+                'image_path' => UploadedFile::fake()->image('new-cover.png', 800, 450),
+            ]);
+    } catch (RuntimeException $exception) {
+        expect($exception->getMessage())->toBe('Simulated after-commit cleanup failure');
+    }
+
+    $article->refresh();
+
+    expect($article->title)->toBe('Berita Bersih Diperbarui')
+        ->and($article->image_path)->not->toBe($oldPath)
+        ->and(Storage::disk('public')->exists((string) $article->image_path))->toBeTrue()
+        ->and(Storage::disk('public')->exists($oldPath))->toBeTrue();
 });
 
 test('failed validation on news image upload rejects invalid files without deleting existing image or creating orphans', function (mixed $invalidFile) {

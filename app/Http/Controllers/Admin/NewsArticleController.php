@@ -152,9 +152,16 @@ class NewsArticleController extends Controller
     ): RedirectResponse {
         $validated = $request->validated();
         $uploadedImagePath = null;
+        $imageCommitted = false;
 
         try {
-            DB::transaction(function () use ($request, $validated, $newsArticle, $storeImage, &$uploadedImagePath): void {
+            DB::transaction(function () use ($request, $validated, $newsArticle, $storeImage, &$uploadedImagePath, &$imageCommitted): void {
+                // Registered before any model cleanup callbacks so a committed upload is
+                // never treated as rollback cleanup when an after-commit callback throws.
+                DB::afterCommit(static function () use (&$imageCommitted): void {
+                    $imageCommitted = true;
+                });
+
                 $attributes = [
                     'title' => $validated['title'],
                     'slug' => $request->resolveArticleSlug($newsArticle),
@@ -172,7 +179,7 @@ class NewsArticleController extends Controller
                 $newsArticle->update($attributes);
             });
         } catch (InvalidArgumentException $exception) {
-            if ($uploadedImagePath !== null) {
+            if ($uploadedImagePath !== null && ! $imageCommitted) {
                 $deleteImage->handle($uploadedImagePath);
             }
 
@@ -180,7 +187,7 @@ class NewsArticleController extends Controller
                 'image_path' => __('validation.image', ['attribute' => 'gambar sampul']),
             ]);
         } catch (Throwable $exception) {
-            if ($uploadedImagePath !== null) {
+            if ($uploadedImagePath !== null && ! $imageCommitted) {
                 $deleteImage->handle($uploadedImagePath);
             }
 
