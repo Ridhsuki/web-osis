@@ -26,6 +26,10 @@ class GalleryItem extends Model
     /** @use HasFactory<GalleryItemFactory> */
     use HasFactory, ManagesImageFiles;
 
+    public const int MAX_TITLE_LENGTH = 255;
+
+    public const int MAX_DESCRIPTION_LENGTH = 5000;
+
     /**
      * Get the database column storing the gallery image path.
      */

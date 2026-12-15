@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DivisionController;
+use App\Http\Controllers\Admin\GalleryItemController;
 use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Admin\ModulePlaceholderController;
 use App\Http\Controllers\Admin\NewsArticleController;
@@ -22,4 +23,7 @@ Route::get('/berita', [NewsArticleController::class, 'index'])->name('news.index
 Route::post('/berita', [NewsArticleController::class, 'store'])->name('news.store');
 Route::match(['put', 'patch'], '/berita/{newsArticle}', [NewsArticleController::class, 'update'])->name('news.update');
 Route::delete('/berita/{newsArticle}', [NewsArticleController::class, 'destroy'])->name('news.destroy');
-Route::get('/galeri', ModulePlaceholderController::class)->name('gallery.index');
+Route::get('/galeri', [GalleryItemController::class, 'index'])->name('gallery.index');
+Route::post('/galeri', [GalleryItemController::class, 'store'])->name('gallery.store');
+Route::match(['put', 'patch'], '/galeri/{galleryItem}', [GalleryItemController::class, 'update'])->name('gallery.update');
+Route::delete('/galeri/{galleryItem}', [GalleryItemController::class, 'destroy'])->name('gallery.destroy');
