@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
     Check,
@@ -9,17 +9,26 @@ import {
     Trash2,
     Upload,
 } from 'lucide-react';
-import type { ChangeEvent, FormEvent } from 'react';
-import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import type { FormEvent } from 'react';
+import { useRef, useState } from 'react';
 import {
     activate,
     destroy,
     store,
     update,
 } from '@/actions/App/Http/Controllers/Admin/HomepageMediaController';
-import InputError from '@/components/input-error';
-import SmartImage, { SMART_IMAGE_FALLBACK } from '@/components/smart-image';
+import {
+    ConfirmDialog,
+    EmptyState,
+    FormErrorSummary,
+    ImageUploadField,
+    MobileCardList,
+    Pagination,
+    ProcessingButton,
+} from '@/components/admin';
+import type { PaginationMeta } from '@/components/admin';
+import InputError, { getFieldErrorProps } from '@/components/input-error';
+import SmartImage from '@/components/smart-image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -41,6 +50,10 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import {
+    createAdminRequestErrorHandlers,
+    notifyAdminValidationError,
+} from '@/lib/admin-toast';
 
 type HomepageSlotKey = 'hero' | 'banner';
 
@@ -70,29 +83,13 @@ type GalleryPickerItem = {
     image_url: string;
 };
 
-type PaginationLink = {
-    label: string;
-    url: string | null;
-    active: boolean;
-};
-
-type HomepageMediaPagination = {
-    current_page: number;
-    last_page: number;
-    per_page: number;
-    total: number;
-    from: number | null;
-    to: number | null;
-    links: PaginationLink[];
-};
-
 type AdminHomepageMediaProps = {
     slots: {
         hero: HomepageSlotSummary;
         banner: HomepageSlotSummary;
     };
     items: AdminHomepageMediaItem[];
-    pagination: HomepageMediaPagination;
+    pagination: PaginationMeta;
     galleryItems: GalleryPickerItem[];
 };
 
@@ -107,73 +104,13 @@ type HomepageMediaFormData = {
 
 const MAX_TITLE_LENGTH = 255;
 
-function AdminHomepageMediaPagination({
-    pagination,
-}: {
-    pagination: HomepageMediaPagination;
-}) {
-    if (pagination.last_page <= 1) {
-        return null;
-    }
-
-    return (
-        <nav
-            aria-label="Navigasi halaman media beranda"
-            className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:px-6"
-        >
-            <p className="text-xs text-slate-500">
-                Menampilkan{' '}
-                <span className="font-semibold text-slate-800">
-                    {pagination.from ?? 0}&ndash;{pagination.to ?? 0}
-                </span>{' '}
-                dari{' '}
-                <span className="font-semibold text-slate-800">
-                    {pagination.total}
-                </span>{' '}
-                foto
-            </p>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-                {pagination.links.map((link, itemIndex) => {
-                    if (link.url === null) {
-                        return (
-                            <span
-                                key={`${link.label}-${itemIndex}`}
-                                aria-hidden="true"
-                                className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-300"
-                            >
-                                {link.label}
-                            </span>
-                        );
-                    }
-
-                    if (link.active) {
-                        return (
-                            <span
-                                key={`${link.label}-${itemIndex}`}
-                                aria-current="page"
-                                className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-2xs"
-                            >
-                                {link.label}
-                            </span>
-                        );
-                    }
-
-                    return (
-                        <Link
-                            key={`${link.label}-${itemIndex}`}
-                            href={link.url}
-                            preserveScroll
-                            className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40"
-                        >
-                            {link.label}
-                        </Link>
-                    );
-                })}
-            </div>
-        </nav>
-    );
-}
+const HOMEPAGE_MEDIA_FIELD_LABELS: Record<string, string> = {
+    title: 'Judul / Label Foto',
+    position: 'Rekomendasi Posisi',
+    image_path: 'File Foto',
+    source_gallery_item_id: 'Foto Galeri Sumber',
+    image_source: 'Sumber Gambar',
+};
 
 function SlotPreviewCard({
     slotKey,
@@ -334,7 +271,6 @@ export default function AdminHomepageMediaIndex({
         useState<AdminHomepageMediaItem | null>(null);
     const [deletingItem, setDeletingItem] =
         useState<AdminHomepageMediaItem | null>(null);
-    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [imageSource, setImageSource] = useState<ImageSource>('upload');
     const [imageSourceError, setImageSourceError] = useState<string | null>(
         null,
@@ -342,7 +278,6 @@ export default function AdminHomepageMediaIndex({
     const [gallerySearch, setGallerySearch] = useState('');
     const [activatingKey, setActivatingKey] = useState<string | null>(null);
 
-    const fileInputRef = useRef<HTMLInputElement | null>(null);
     const librarySectionRef = useRef<HTMLElement | null>(null);
 
     const form = useForm<HomepageMediaFormData>({
@@ -354,31 +289,9 @@ export default function AdminHomepageMediaIndex({
 
     const deleteForm = useForm<Record<string, never>>({});
 
-    useEffect(() => {
-        if (form.data.image_path === null) {
-            setPreviewUrl(null);
-
-            return;
-        }
-
-        const objectUrl = URL.createObjectURL(form.data.image_path);
-        setPreviewUrl(objectUrl);
-
-        return () => {
-            URL.revokeObjectURL(objectUrl);
-        };
-    }, [form.data.image_path]);
-
-    const clearFileInput = (): void => {
-        if (fileInputRef.current !== null) {
-            fileInputRef.current.value = '';
-        }
-    };
-
     const resetFormState = (
         defaultPosition: HomepageSlotKey = 'hero',
     ): void => {
-        clearFileInput();
         setImageSource('upload');
         setImageSourceError(null);
         setGallerySearch('');
@@ -393,7 +306,6 @@ export default function AdminHomepageMediaIndex({
     const openCreateModal = (
         defaultPosition: HomepageSlotKey = 'hero',
     ): void => {
-        clearFileInput();
         setEditingItem(null);
         setImageSource('upload');
         setImageSourceError(null);
@@ -409,7 +321,6 @@ export default function AdminHomepageMediaIndex({
     };
 
     const openEditModal = (item: AdminHomepageMediaItem): void => {
-        clearFileInput();
         setEditingItem(item);
         setImageSource('keep');
         setImageSourceError(null);
@@ -442,7 +353,6 @@ export default function AdminHomepageMediaIndex({
         form.clearErrors('source_gallery_item_id');
 
         if (nextSource !== 'upload') {
-            clearFileInput();
             form.setData('image_path', null);
         }
 
@@ -451,22 +361,10 @@ export default function AdminHomepageMediaIndex({
         }
     };
 
-    const handleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
-        const selectedFile = event.target.files?.[0] ?? null;
-
-        if (selectedFile === null) {
-            return;
-        }
-
+    const handleFileChange = (selectedFile: File | null): void => {
         setImageSourceError(null);
         form.clearErrors('image_path');
         form.setData('image_path', selectedFile);
-    };
-
-    const handleClearSelectedFile = (): void => {
-        clearFileInput();
-        form.clearErrors('image_path');
-        form.setData('image_path', null);
     };
 
     const handleGallerySelect = (galleryItem: GalleryPickerItem): void => {
@@ -540,19 +438,12 @@ export default function AdminHomepageMediaIndex({
                 setEditingItem(null);
                 resetFormState();
             },
-            onError: () => {
-                toast.error(
+            ...createAdminRequestErrorHandlers({
+                validationMessage:
                     'Gagal menyimpan foto beranda. Periksa kembali isian formulir.',
-                );
-            },
-            onHttpException: () => {
-                toast.error(
+                serverErrorMessage:
                     'Terjadi kesalahan server saat menyimpan foto beranda.',
-                );
-            },
-            onNetworkError: () => {
-                toast.error('Koneksi terganggu. Silakan coba lagi.');
-            },
+            }),
         });
     };
 
@@ -576,16 +467,14 @@ export default function AdminHomepageMediaIndex({
                     setActivatingKey(null);
                 },
                 onError: () => {
-                    toast.error('Gagal memasang foto ke slot beranda.');
-                },
-                onHttpException: () => {
-                    toast.error(
-                        'Terjadi kesalahan server saat memasang foto beranda.',
+                    notifyAdminValidationError(
+                        'Gagal memasang foto ke slot beranda.',
                     );
                 },
-                onNetworkError: () => {
-                    toast.error('Koneksi terganggu. Silakan coba lagi.');
-                },
+                ...createAdminRequestErrorHandlers({
+                    serverErrorMessage:
+                        'Terjadi kesalahan server saat memasang foto beranda.',
+                }),
             },
         );
     };
@@ -615,30 +504,16 @@ export default function AdminHomepageMediaIndex({
                 setDeletingItem(null);
                 deleteForm.clearErrors();
             },
-            onHttpException: () => {
-                toast.error(
+            ...createAdminRequestErrorHandlers({
+                serverErrorMessage:
                     'Terjadi kesalahan server saat menghapus foto beranda.',
-                );
-            },
-            onNetworkError: () => {
-                toast.error('Koneksi terganggu. Silakan coba lagi.');
-            },
+            }),
         });
     };
 
     const jumpToLibrary = (): void => {
         librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' });
     };
-
-    let modalPreviewSrc = SMART_IMAGE_FALLBACK;
-
-    if (imageSource === 'upload' && previewUrl !== null) {
-        modalPreviewSrc = previewUrl;
-    } else if (imageSource === 'gallery' && selectedGalleryItem !== undefined) {
-        modalPreviewSrc = selectedGalleryItem.image_url;
-    } else if (editingItem !== null) {
-        modalPreviewSrc = editingItem.image_url;
-    }
 
     let imageStatusText =
         'Pilih file JPG, PNG, atau WebP (maksimal 5 MB) untuk diunggah.';
@@ -669,6 +544,13 @@ export default function AdminHomepageMediaIndex({
                 'Foto ini sedang aktif pada slot Banner Pengenalan. Menghapusnya akan mengosongkan slot Banner dan mengembalikan gambar cadangan di halaman Beranda publik.';
         }
     }
+
+    const combinedFormErrors: Record<string, string | undefined> = {
+        ...form.errors,
+        ...(imageSourceError !== null
+            ? { image_source: imageSourceError }
+            : {}),
+    };
 
     return (
         <>
@@ -758,25 +640,12 @@ export default function AdminHomepageMediaIndex({
                     </div>
 
                     {items.length === 0 ? (
-                        <div
-                            className="px-6 py-12 text-center sm:py-16"
+                        <EmptyState
+                            icon={ImageIcon}
                             data-test="homepage-media-empty-state"
-                        >
-                            <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                                <ImageIcon
-                                    className="size-6"
-                                    aria-hidden="true"
-                                />
-                            </span>
-                            <h3 className="font-display text-base font-bold text-slate-900">
-                                Pustaka media beranda masih kosong
-                            </h3>
-                            <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
-                                Tambahkan foto baru atau pilih foto dari Galeri
-                                untuk dipasang sebagai Hero Utama atau Banner
-                                Pengenalan di halaman Beranda.
-                            </p>
-                            <div className="mt-5">
+                            title="Pustaka media beranda masih kosong"
+                            description="Tambahkan foto baru atau pilih foto dari Galeri untuk dipasang sebagai Hero Utama atau Banner Pengenalan di halaman Beranda."
+                            action={
                                 <Button
                                     type="button"
                                     onClick={() => openCreateModal('hero')}
@@ -788,210 +657,216 @@ export default function AdminHomepageMediaIndex({
                                     />
                                     Tambah Foto Pertama
                                 </Button>
-                            </div>
-                        </div>
+                            }
+                        />
                     ) : (
                         <>
-                            <div
-                                data-test="homepage-media-grid"
-                                className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3"
-                            >
-                                {items.map((item) => {
+                            <MobileCardList
+                                variant="grid"
+                                items={items}
+                                getItemKey={(item) => item.id}
+                                listTestId="homepage-media-grid"
+                                itemTestId="homepage-media-card"
+                                itemClassName="bg-slate-50/60"
+                                actionsClassName="bg-white px-4 py-3"
+                                renderHeader={(item) => {
                                     const isBothActive =
                                         item.is_active_hero &&
                                         item.is_active_banner;
+
+                                    return (
+                                        <div className="relative aspect-[16/10] overflow-hidden bg-slate-200">
+                                            <SmartImage
+                                                src={item.image_url}
+                                                alt={item.title}
+                                                className="h-full w-full object-cover object-top"
+                                            />
+                                            {(item.is_active_hero ||
+                                                item.is_active_banner) && (
+                                                <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
+                                                    {isBothActive ? (
+                                                        <span
+                                                            data-test={`badge-both-${item.id}`}
+                                                            className="rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-bold text-white shadow-2xs"
+                                                        >
+                                                            Aktif di Hero &amp;
+                                                            Banner
+                                                        </span>
+                                                    ) : (
+                                                        <>
+                                                            {item.is_active_hero && (
+                                                                <span
+                                                                    data-test={`badge-hero-${item.id}`}
+                                                                    className="rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-bold text-white shadow-2xs"
+                                                                >
+                                                                    Aktif di
+                                                                    Hero
+                                                                </span>
+                                                            )}
+                                                            {item.is_active_banner && (
+                                                                <span
+                                                                    data-test={`badge-banner-${item.id}`}
+                                                                    className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-2xs"
+                                                                >
+                                                                    Aktif di
+                                                                    Banner
+                                                                </span>
+                                                            )}
+                                                        </>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                }}
+                                renderContent={(item) => {
                                     const isHeroPending =
                                         activatingKey === `${item.id}-hero`;
                                     const isBannerPending =
                                         activatingKey === `${item.id}-banner`;
 
                                     return (
-                                        <article
-                                            key={item.id}
-                                            data-test="homepage-media-card"
-                                            className="flex flex-col justify-between overflow-hidden rounded-3xl border border-slate-200/80 bg-slate-50/60"
-                                        >
-                                            <div>
-                                                <div className="relative aspect-[16/10] overflow-hidden bg-slate-200">
-                                                    <SmartImage
-                                                        src={item.image_url}
-                                                        alt={item.title}
-                                                        className="h-full w-full object-cover object-top"
-                                                    />
-                                                    {(item.is_active_hero ||
-                                                        item.is_active_banner) && (
-                                                        <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
-                                                            {isBothActive ? (
-                                                                <span
-                                                                    data-test={`badge-both-${item.id}`}
-                                                                    className="rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-bold text-white shadow-2xs"
-                                                                >
-                                                                    Aktif di
-                                                                    Hero &amp;
-                                                                    Banner
-                                                                </span>
-                                                            ) : (
-                                                                <>
-                                                                    {item.is_active_hero && (
-                                                                        <span
-                                                                            data-test={`badge-hero-${item.id}`}
-                                                                            className="rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-bold text-white shadow-2xs"
-                                                                        >
-                                                                            Aktif
-                                                                            di
-                                                                            Hero
-                                                                        </span>
-                                                                    )}
-                                                                    {item.is_active_banner && (
-                                                                        <span
-                                                                            data-test={`badge-banner-${item.id}`}
-                                                                            className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-2xs"
-                                                                        >
-                                                                            Aktif
-                                                                            di
-                                                                            Banner
-                                                                        </span>
-                                                                    )}
-                                                                </>
-                                                            )}
-                                                        </div>
-                                                    )}
-                                                </div>
+                                        <div className="p-4">
+                                            <h3 className="line-clamp-1 font-display text-sm font-bold text-slate-900">
+                                                {item.title}
+                                            </h3>
+                                            <p className="mt-0.5 text-[11px] text-slate-500">
+                                                Rekomendasi:{' '}
+                                                {item.position_label}
+                                            </p>
 
-                                                <div className="p-4">
-                                                    <h3 className="line-clamp-1 font-display text-sm font-bold text-slate-900">
-                                                        {item.title}
-                                                    </h3>
-                                                    <p className="mt-0.5 text-[11px] text-slate-500">
-                                                        Rekomendasi:{' '}
-                                                        {item.position_label}
-                                                    </p>
-
-                                                    <div className="mt-3 grid grid-cols-2 gap-2">
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="sm"
-                                                            disabled={
-                                                                activatingKey !==
-                                                                null
-                                                            }
-                                                            onClick={() =>
-                                                                handleActivateSlot(
-                                                                    item,
-                                                                    'hero',
-                                                                )
-                                                            }
-                                                            aria-pressed={
-                                                                item.is_active_hero
-                                                            }
-                                                            data-test={`activate-hero-${item.id}`}
-                                                            className={`h-auto rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition ${
-                                                                item.is_active_hero
-                                                                    ? 'border-blue-200 bg-brand-soft text-brand hover:bg-blue-100/70 hover:text-brand'
-                                                                    : 'border-slate-200 bg-white text-slate-700 hover:border-brand hover:text-brand'
-                                                            }`}
-                                                        >
-                                                            {isHeroPending ? (
-                                                                <Spinner
-                                                                    className="size-3"
-                                                                    aria-hidden="true"
-                                                                />
-                                                            ) : item.is_active_hero ? (
-                                                                <Check
-                                                                    className="size-3"
-                                                                    aria-hidden="true"
-                                                                />
-                                                            ) : null}
-                                                            {item.is_active_hero
-                                                                ? 'Dipakai Hero'
-                                                                : 'Pasang ke Hero'}
-                                                        </Button>
-
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="sm"
-                                                            disabled={
-                                                                activatingKey !==
-                                                                null
-                                                            }
-                                                            onClick={() =>
-                                                                handleActivateSlot(
-                                                                    item,
-                                                                    'banner',
-                                                                )
-                                                            }
-                                                            aria-pressed={
-                                                                item.is_active_banner
-                                                            }
-                                                            data-test={`activate-banner-${item.id}`}
-                                                            className={`h-auto rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition ${
-                                                                item.is_active_banner
-                                                                    ? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800 hover:text-white'
-                                                                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-900 hover:text-slate-900'
-                                                            }`}
-                                                        >
-                                                            {isBannerPending ? (
-                                                                <Spinner
-                                                                    className="size-3"
-                                                                    aria-hidden="true"
-                                                                />
-                                                            ) : item.is_active_banner ? (
-                                                                <Check
-                                                                    className="size-3"
-                                                                    aria-hidden="true"
-                                                                />
-                                                            ) : null}
-                                                            {item.is_active_banner
-                                                                ? 'Dipakai Banner'
-                                                                : 'Pasang ke Banner'}
-                                                        </Button>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-white px-4 py-3">
+                                            <div className="mt-3 grid grid-cols-2 gap-2">
                                                 <Button
                                                     type="button"
                                                     variant="outline"
                                                     size="sm"
-                                                    onClick={() =>
-                                                        openEditModal(item)
+                                                    disabled={
+                                                        activatingKey !== null
                                                     }
-                                                    aria-label={`Ubah ${item.title}`}
-                                                    className="h-auto rounded-full border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand hover:text-brand focus-visible:ring-brand/40"
+                                                    onClick={() =>
+                                                        handleActivateSlot(
+                                                            item,
+                                                            'hero',
+                                                        )
+                                                    }
+                                                    aria-pressed={
+                                                        item.is_active_hero
+                                                    }
+                                                    aria-busy={
+                                                        isHeroPending
+                                                            ? true
+                                                            : undefined
+                                                    }
+                                                    data-test={`activate-hero-${item.id}`}
+                                                    className={`h-auto rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                                                        item.is_active_hero
+                                                            ? 'border-blue-200 bg-brand-soft text-brand hover:bg-blue-100/70 hover:text-brand'
+                                                            : 'border-slate-200 bg-white text-slate-700 hover:border-brand hover:text-brand'
+                                                    }`}
                                                 >
-                                                    <Pencil
-                                                        className="size-3.5"
-                                                        aria-hidden="true"
-                                                    />
-                                                    Ubah
+                                                    {isHeroPending ? (
+                                                        <Spinner
+                                                            className="size-3"
+                                                            aria-hidden="true"
+                                                        />
+                                                    ) : item.is_active_hero ? (
+                                                        <Check
+                                                            className="size-3"
+                                                            aria-hidden="true"
+                                                        />
+                                                    ) : null}
+                                                    {item.is_active_hero
+                                                        ? 'Dipakai Hero'
+                                                        : 'Pasang ke Hero'}
                                                 </Button>
+
                                                 <Button
                                                     type="button"
-                                                    variant="ghost"
+                                                    variant="outline"
                                                     size="sm"
-                                                    onClick={() =>
-                                                        openDeleteDialog(item)
+                                                    disabled={
+                                                        activatingKey !== null
                                                     }
-                                                    aria-label={`Hapus ${item.title}`}
-                                                    className="h-auto rounded-full bg-red-50 px-3.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 hover:text-red-700 focus-visible:ring-red-200"
+                                                    onClick={() =>
+                                                        handleActivateSlot(
+                                                            item,
+                                                            'banner',
+                                                        )
+                                                    }
+                                                    aria-pressed={
+                                                        item.is_active_banner
+                                                    }
+                                                    aria-busy={
+                                                        isBannerPending
+                                                            ? true
+                                                            : undefined
+                                                    }
+                                                    data-test={`activate-banner-${item.id}`}
+                                                    className={`h-auto rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                                                        item.is_active_banner
+                                                            ? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800 hover:text-white'
+                                                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-900 hover:text-slate-900'
+                                                    }`}
                                                 >
-                                                    <Trash2
-                                                        className="size-3.5"
-                                                        aria-hidden="true"
-                                                    />
-                                                    Hapus
+                                                    {isBannerPending ? (
+                                                        <Spinner
+                                                            className="size-3"
+                                                            aria-hidden="true"
+                                                        />
+                                                    ) : item.is_active_banner ? (
+                                                        <Check
+                                                            className="size-3"
+                                                            aria-hidden="true"
+                                                        />
+                                                    ) : null}
+                                                    {item.is_active_banner
+                                                        ? 'Dipakai Banner'
+                                                        : 'Pasang ke Banner'}
                                                 </Button>
                                             </div>
-                                        </article>
+                                        </div>
                                     );
-                                })}
-                            </div>
+                                }}
+                                renderActions={(item) => (
+                                    <>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => openEditModal(item)}
+                                            aria-label={`Ubah ${item.title}`}
+                                            className="h-auto rounded-full border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand hover:text-brand focus-visible:ring-brand/40"
+                                        >
+                                            <Pencil
+                                                className="size-3.5"
+                                                aria-hidden="true"
+                                            />
+                                            Ubah
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() =>
+                                                openDeleteDialog(item)
+                                            }
+                                            aria-label={`Hapus ${item.title}`}
+                                            className="h-auto rounded-full bg-red-50 px-3.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 hover:text-red-700 focus-visible:ring-red-200"
+                                        >
+                                            <Trash2
+                                                className="size-3.5"
+                                                aria-hidden="true"
+                                            />
+                                            Hapus
+                                        </Button>
+                                    </>
+                                )}
+                            />
 
-                            <AdminHomepageMediaPagination
+                            <Pagination
                                 pagination={pagination}
+                                itemLabel="foto"
+                                ariaLabel="Navigasi halaman media beranda"
                             />
                         </>
                     )}
@@ -1008,6 +883,11 @@ export default function AdminHomepageMediaIndex({
             >
                 <DialogContent
                     showCloseButton={!form.processing}
+                    onEscapeKeyDown={(event) => {
+                        if (form.processing) {
+                            event.preventDefault();
+                        }
+                    }}
                     className="max-h-[90vh] overflow-y-auto rounded-3xl border-slate-200 bg-white p-6 sm:max-w-xl"
                 >
                     <DialogHeader>
@@ -1024,6 +904,11 @@ export default function AdminHomepageMediaIndex({
                     </DialogHeader>
 
                     <form onSubmit={handleFormSubmit} className="space-y-4">
+                        <FormErrorSummary
+                            errors={combinedFormErrors}
+                            fieldLabels={HOMEPAGE_MEDIA_FIELD_LABELS}
+                        />
+
                         <div className="grid gap-3 sm:grid-cols-2">
                             <div className="grid gap-1.5">
                                 <Label
@@ -1047,14 +932,10 @@ export default function AdminHomepageMediaIndex({
                                         )
                                     }
                                     placeholder="Contoh: Pengurus OSIS 2026"
-                                    aria-invalid={
-                                        form.errors.title ? true : undefined
-                                    }
-                                    aria-describedby={
-                                        form.errors.title
-                                            ? 'homepage-media-title-error'
-                                            : undefined
-                                    }
+                                    {...getFieldErrorProps(
+                                        'homepage-media-title-error',
+                                        form.errors.title,
+                                    )}
                                     className="h-11 rounded-2xl border-slate-200 bg-slate-50/70 px-4 text-sm focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                                 />
                                 <InputError
@@ -1083,11 +964,10 @@ export default function AdminHomepageMediaIndex({
                                     <SelectTrigger
                                         id="homepage-media-position"
                                         data-test="homepage-media-position-select"
-                                        aria-invalid={
-                                            form.errors.position
-                                                ? true
-                                                : undefined
-                                        }
+                                        {...getFieldErrorProps(
+                                            'homepage-media-position-error',
+                                            form.errors.position,
+                                        )}
                                         className="h-11 w-full rounded-2xl border-slate-200 bg-slate-50/70 px-4 text-sm focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                                     >
                                         <SelectValue placeholder="Pilih posisi" />
@@ -1109,30 +989,85 @@ export default function AdminHomepageMediaIndex({
                         </div>
 
                         <fieldset className="space-y-3">
-                            <legend className="text-xs font-semibold text-slate-700">
-                                Sumber Gambar{' '}
-                                <span className="font-normal text-slate-500">
-                                    {editingItem !== null
-                                        ? '(Opsional saat edit)'
-                                        : '(Wajib)'}
-                                </span>
+                            <legend className="sr-only">
+                                Sumber Gambar Beranda
                             </legend>
 
-                            <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-                                <div className="aspect-[16/9] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
-                                    <SmartImage
-                                        src={modalPreviewSrc}
-                                        alt="Preview foto beranda"
-                                        data-test="homepage-media-image-preview"
-                                        className="h-full w-full object-cover object-top"
-                                    />
-                                </div>
+                            <ImageUploadField
+                                id="homepage-media-image-input"
+                                name="image_path"
+                                label="Sumber Gambar"
+                                required={editingItem === null}
+                                requiredLabel={
+                                    editingItem !== null
+                                        ? '(Opsional saat edit)'
+                                        : '(Wajib)'
+                                }
+                                previewLayout="top"
+                                value={form.data.image_path}
+                                onChange={handleFileChange}
+                                currentImageUrl={editingItem?.image_url ?? null}
+                                previewUrlOverride={
+                                    imageSource === 'gallery' &&
+                                    selectedGalleryItem !== undefined
+                                        ? selectedGalleryItem.image_url
+                                        : null
+                                }
+                                hasExistingImage={form.data.image_path !== null}
+                                processing={form.processing}
+                                error={
+                                    imageSourceError ??
+                                    form.errors.source_gallery_item_id ??
+                                    form.errors.image_path
+                                }
+                                statusText={imageStatusText}
+                                previewAlt="Preview foto beranda"
+                                previewClassName="h-full w-full object-cover object-top"
+                                showUploadControls={imageSource === 'upload'}
+                                uploadButtonLabel="Pilih File Foto"
+                                replaceButtonLabel="Ganti File"
+                                previewTestId="homepage-media-image-preview"
+                                inputTestId="homepage-media-image-input"
+                                uploadButtonTestId="upload-homepage-media-button"
+                                statusTestId="homepage-media-image-status"
+                                errorId="homepage-media-image-error"
+                                sourceSelector={
+                                    <div className="flex flex-wrap gap-2">
+                                        {editingItem !== null && (
+                                            <label
+                                                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                                                    imageSource === 'keep'
+                                                        ? 'border-brand bg-brand-soft text-brand'
+                                                        : 'border-slate-200 bg-white text-slate-600 hover:border-brand hover:text-brand'
+                                                }`}
+                                            >
+                                                <input
+                                                    type="radio"
+                                                    name="image_source"
+                                                    value="keep"
+                                                    className="sr-only"
+                                                    checked={
+                                                        imageSource === 'keep'
+                                                    }
+                                                    disabled={form.processing}
+                                                    onChange={() =>
+                                                        selectImageSource(
+                                                            'keep',
+                                                        )
+                                                    }
+                                                    data-test="homepage-media-source-keep"
+                                                />
+                                                <Sparkles
+                                                    className="size-3.5"
+                                                    aria-hidden="true"
+                                                />
+                                                Pertahankan Foto
+                                            </label>
+                                        )}
 
-                                <div className="flex flex-wrap gap-2">
-                                    {editingItem !== null && (
                                         <label
                                             className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
-                                                imageSource === 'keep'
+                                                imageSource === 'upload'
                                                     ? 'border-brand bg-brand-soft text-brand'
                                                     : 'border-slate-200 bg-white text-slate-600 hover:border-brand hover:text-brand'
                                             }`}
@@ -1140,242 +1075,152 @@ export default function AdminHomepageMediaIndex({
                                             <input
                                                 type="radio"
                                                 name="image_source"
-                                                value="keep"
+                                                value="upload"
                                                 className="sr-only"
-                                                checked={imageSource === 'keep'}
+                                                checked={
+                                                    imageSource === 'upload'
+                                                }
                                                 disabled={form.processing}
                                                 onChange={() =>
-                                                    selectImageSource('keep')
+                                                    selectImageSource('upload')
                                                 }
-                                                data-test="homepage-media-source-keep"
+                                                data-test="homepage-media-source-upload"
                                             />
-                                            <Sparkles
-                                                className="size-3.5"
-                                                aria-hidden="true"
-                                            />
-                                            Pertahankan Foto
-                                        </label>
-                                    )}
-
-                                    <label
-                                        className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
-                                            imageSource === 'upload'
-                                                ? 'border-brand bg-brand-soft text-brand'
-                                                : 'border-slate-200 bg-white text-slate-600 hover:border-brand hover:text-brand'
-                                        }`}
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="image_source"
-                                            value="upload"
-                                            className="sr-only"
-                                            checked={imageSource === 'upload'}
-                                            disabled={form.processing}
-                                            onChange={() =>
-                                                selectImageSource('upload')
-                                            }
-                                            data-test="homepage-media-source-upload"
-                                        />
-                                        <Upload
-                                            className="size-3.5"
-                                            aria-hidden="true"
-                                        />
-                                        Unggah Gambar
-                                    </label>
-
-                                    <label
-                                        className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
-                                            imageSource === 'gallery'
-                                                ? 'border-brand bg-brand-soft text-brand'
-                                                : 'border-slate-200 bg-white text-slate-600 hover:border-brand hover:text-brand'
-                                        }`}
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="image_source"
-                                            value="gallery"
-                                            className="sr-only"
-                                            checked={imageSource === 'gallery'}
-                                            disabled={form.processing}
-                                            onChange={() =>
-                                                selectImageSource('gallery')
-                                            }
-                                            data-test="homepage-media-source-gallery"
-                                        />
-                                        <ImageIcon
-                                            className="size-3.5"
-                                            aria-hidden="true"
-                                        />
-                                        Pilih dari Galeri
-                                    </label>
-                                </div>
-
-                                <p
-                                    data-test="homepage-media-image-status"
-                                    className="text-[11px] leading-relaxed text-slate-600"
-                                >
-                                    {imageStatusText}
-                                </p>
-                            </div>
-
-                            {imageSource === 'upload' && (
-                                <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-white p-3.5">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <input
-                                            ref={fileInputRef}
-                                            id="homepage-media-image-input"
-                                            name="image_path"
-                                            type="file"
-                                            accept="image/jpeg,image/png,image/webp"
-                                            disabled={form.processing}
-                                            onChange={handleFileChange}
-                                            data-test="homepage-media-image-input"
-                                            className="sr-only"
-                                        />
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={form.processing}
-                                            onClick={() =>
-                                                fileInputRef.current?.click()
-                                            }
-                                            data-test="upload-homepage-media-button"
-                                            className="h-auto rounded-full border-blue-200 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand hover:bg-blue-100/80 hover:text-brand"
-                                        >
                                             <Upload
                                                 className="size-3.5"
                                                 aria-hidden="true"
                                             />
-                                            {form.data.image_path !== null
-                                                ? 'Ganti File'
-                                                : 'Pilih File Foto'}
-                                        </Button>
+                                            Unggah Gambar
+                                        </label>
 
-                                        {form.data.image_path !== null && (
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                disabled={form.processing}
-                                                onClick={
-                                                    handleClearSelectedFile
-                                                }
-                                                className="h-auto rounded-full px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/70"
-                                            >
-                                                Batalkan Pilihan
-                                            </Button>
-                                        )}
-                                    </div>
-                                    <p className="text-[11px] text-slate-400">
-                                        Format JPG, PNG, atau WebP. Maksimal 5
-                                        MB.
-                                    </p>
-                                </div>
-                            )}
-
-                            {imageSource === 'gallery' && (
-                                <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-white p-3.5">
-                                    <Label
-                                        htmlFor="homepage-media-gallery-search"
-                                        className="text-[11px] font-semibold text-slate-600"
-                                    >
-                                        Cari foto galeri
-                                    </Label>
-                                    <Input
-                                        id="homepage-media-gallery-search"
-                                        type="search"
-                                        disabled={form.processing}
-                                        value={gallerySearch}
-                                        onChange={(event) =>
-                                            setGallerySearch(event.target.value)
-                                        }
-                                        placeholder="Ketik judul foto galeri..."
-                                        className="h-10 rounded-xl border-slate-200 bg-slate-50/70 px-3 text-xs focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
-                                    />
-
-                                    {galleryItems.length === 0 ? (
-                                        <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-500">
-                                            Belum ada foto galeri yang dapat
-                                            dipilih. Unggah foto baru atau
-                                            tambahkan dokumentasi pada menu
-                                            Galeri terlebih dahulu.
-                                        </p>
-                                    ) : filteredGalleryItems.length === 0 ? (
-                                        <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] text-slate-500">
-                                            Tidak ada foto galeri yang cocok
-                                            dengan pencarian.
-                                        </p>
-                                    ) : (
-                                        <div
-                                            role="group"
-                                            aria-label="Pilihan foto galeri"
-                                            data-test="homepage-media-gallery-picker"
-                                            className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3"
+                                        <label
+                                            className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                                                imageSource === 'gallery'
+                                                    ? 'border-brand bg-brand-soft text-brand'
+                                                    : 'border-slate-200 bg-white text-slate-600 hover:border-brand hover:text-brand'
+                                            }`}
                                         >
-                                            {filteredGalleryItems.map(
-                                                (galleryItem) => {
-                                                    const isSelected =
-                                                        form.data
-                                                            .source_gallery_item_id ===
-                                                        galleryItem.id;
+                                            <input
+                                                type="radio"
+                                                name="image_source"
+                                                value="gallery"
+                                                className="sr-only"
+                                                checked={
+                                                    imageSource === 'gallery'
+                                                }
+                                                disabled={form.processing}
+                                                onChange={() =>
+                                                    selectImageSource('gallery')
+                                                }
+                                                data-test="homepage-media-source-gallery"
+                                            />
+                                            <ImageIcon
+                                                className="size-3.5"
+                                                aria-hidden="true"
+                                            />
+                                            Pilih dari Galeri
+                                        </label>
+                                    </div>
+                                }
+                            >
+                                {imageSource === 'gallery' && (
+                                    <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-white p-3.5">
+                                        <Label
+                                            htmlFor="homepage-media-gallery-search"
+                                            className="text-[11px] font-semibold text-slate-600"
+                                        >
+                                            Cari foto galeri
+                                        </Label>
+                                        <Input
+                                            id="homepage-media-gallery-search"
+                                            type="search"
+                                            disabled={form.processing}
+                                            value={gallerySearch}
+                                            onChange={(event) =>
+                                                setGallerySearch(
+                                                    event.target.value,
+                                                )
+                                            }
+                                            placeholder="Ketik judul foto galeri..."
+                                            className="h-10 rounded-xl border-slate-200 bg-slate-50/70 px-3 text-xs focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
+                                        />
 
-                                                    return (
-                                                        <button
-                                                            key={galleryItem.id}
-                                                            type="button"
-                                                            disabled={
-                                                                form.processing
-                                                            }
-                                                            onClick={() =>
-                                                                handleGallerySelect(
-                                                                    galleryItem,
-                                                                )
-                                                            }
-                                                            aria-pressed={
-                                                                isSelected
-                                                            }
-                                                            data-test={`gallery-picker-option-${galleryItem.id}`}
-                                                            className={`flex flex-col overflow-hidden rounded-xl border text-left transition ${
-                                                                isSelected
-                                                                    ? 'border-brand bg-brand-soft ring-2 ring-brand/20'
-                                                                    : 'border-slate-200 bg-white hover:border-brand/60'
-                                                            }`}
-                                                        >
-                                                            <div className="aspect-[16/10] w-full overflow-hidden bg-slate-100">
-                                                                <SmartImage
-                                                                    src={
-                                                                        galleryItem.image_url
-                                                                    }
-                                                                    alt={
+                                        {galleryItems.length === 0 ? (
+                                            <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-500">
+                                                Belum ada foto galeri yang dapat
+                                                dipilih. Unggah foto baru atau
+                                                tambahkan dokumentasi pada menu
+                                                Galeri terlebih dahulu.
+                                            </p>
+                                        ) : filteredGalleryItems.length ===
+                                          0 ? (
+                                            <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] text-slate-500">
+                                                Tidak ada foto galeri yang cocok
+                                                dengan pencarian.
+                                            </p>
+                                        ) : (
+                                            <div
+                                                role="group"
+                                                aria-label="Pilihan foto galeri"
+                                                data-test="homepage-media-gallery-picker"
+                                                className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3"
+                                            >
+                                                {filteredGalleryItems.map(
+                                                    (galleryItem) => {
+                                                        const isSelected =
+                                                            form.data
+                                                                .source_gallery_item_id ===
+                                                            galleryItem.id;
+
+                                                        return (
+                                                            <button
+                                                                key={
+                                                                    galleryItem.id
+                                                                }
+                                                                type="button"
+                                                                disabled={
+                                                                    form.processing
+                                                                }
+                                                                onClick={() =>
+                                                                    handleGallerySelect(
+                                                                        galleryItem,
+                                                                    )
+                                                                }
+                                                                aria-pressed={
+                                                                    isSelected
+                                                                }
+                                                                data-test={`gallery-picker-option-${galleryItem.id}`}
+                                                                className={`flex flex-col overflow-hidden rounded-xl border text-left transition ${
+                                                                    isSelected
+                                                                        ? 'border-brand bg-brand-soft ring-2 ring-brand/20'
+                                                                        : 'border-slate-200 bg-white hover:border-brand/60'
+                                                                }`}
+                                                            >
+                                                                <div className="aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                                                                    <SmartImage
+                                                                        src={
+                                                                            galleryItem.image_url
+                                                                        }
+                                                                        alt={
+                                                                            galleryItem.title
+                                                                        }
+                                                                        className="h-full w-full object-cover"
+                                                                    />
+                                                                </div>
+                                                                <span className="line-clamp-1 px-2 py-1.5 text-[11px] font-semibold text-slate-700">
+                                                                    {
                                                                         galleryItem.title
                                                                     }
-                                                                    className="h-full w-full object-cover"
-                                                                />
-                                                            </div>
-                                                            <span className="line-clamp-1 px-2 py-1.5 text-[11px] font-semibold text-slate-700">
-                                                                {
-                                                                    galleryItem.title
-                                                                }
-                                                            </span>
-                                                        </button>
-                                                    );
-                                                },
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            <InputError
-                                message={imageSourceError ?? undefined}
-                            />
-                            <InputError
-                                message={
-                                    form.errors.source_gallery_item_id ??
-                                    form.errors.image_path
-                                }
-                            />
+                                                                </span>
+                                                            </button>
+                                                        );
+                                                    },
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                            </ImageUploadField>
                         </fieldset>
 
                         <DialogFooter className="pt-2">
@@ -1388,104 +1233,64 @@ export default function AdminHomepageMediaIndex({
                             >
                                 Batal
                             </Button>
-                            <Button
+                            <ProcessingButton
                                 type="submit"
-                                disabled={form.processing}
+                                processing={form.processing}
+                                processingLabel="Menyimpan..."
                                 data-test="save-homepage-media-button"
                                 className="h-auto rounded-full bg-brand px-6 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:ring-brand/40"
                             >
-                                {form.processing && (
-                                    <Spinner
-                                        className="size-3.5"
-                                        aria-hidden="true"
-                                    />
-                                )}
-                                {form.processing
-                                    ? 'Menyimpan...'
-                                    : editingItem !== null
-                                      ? 'Simpan Perubahan'
-                                      : 'Simpan Foto'}
-                            </Button>
+                                {editingItem !== null
+                                    ? 'Simpan Perubahan'
+                                    : 'Simpan Foto'}
+                            </ProcessingButton>
                         </DialogFooter>
                     </form>
                 </DialogContent>
             </Dialog>
 
-            <Dialog
+            <ConfirmDialog
                 open={deletingItem !== null}
                 onOpenChange={(open) => {
                     if (!open) {
                         closeDeleteDialog();
                     }
                 }}
+                title={
+                    deletingItem !== null
+                        ? `Hapus Foto "${deletingItem.title}"?`
+                        : 'Hapus Foto Beranda'
+                }
+                description={
+                    deletingItem !== null
+                        ? `Foto "${deletingItem.title}" beserta berkas gambarnya akan dihapus dari pustaka media beranda secara permanen.`
+                        : 'Foto beranda beserta berkas gambarnya akan dihapus secara permanen.'
+                }
+                confirmLabel="Hapus Foto"
+                processingLabel="Menghapus..."
+                processing={deleteForm.processing}
+                onConfirm={handleDeleteConfirm}
+                confirmTestId="confirm-delete-homepage-media-button"
             >
-                <DialogContent
-                    showCloseButton={!deleteForm.processing}
-                    className="rounded-3xl border-slate-200 bg-white p-6 sm:max-w-md"
-                >
-                    <DialogHeader>
-                        <DialogTitle className="font-display text-lg font-bold text-slate-900">
-                            {deletingItem !== null
-                                ? `Hapus Foto "${deletingItem.title}"?`
-                                : 'Hapus Foto Beranda'}
-                        </DialogTitle>
-                        <DialogDescription className="text-xs leading-relaxed text-slate-600">
-                            {deletingItem !== null
-                                ? `Foto "${deletingItem.title}" beserta berkas gambarnya akan dihapus dari pustaka media beranda secara permanen.`
-                                : 'Foto beranda beserta berkas gambarnya akan dihapus secara permanen.'}
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    {deleteWarningMessage !== null && (
-                        <Alert
-                            variant="destructive"
-                            data-test="delete-active-warning"
-                            className="rounded-2xl border-amber-200 bg-amber-50 text-amber-900"
-                        >
-                            <AlertTriangle
-                                className="size-4 text-amber-700"
-                                aria-hidden="true"
-                            />
-                            <AlertTitle className="text-xs font-bold text-amber-900">
-                                Foto sedang terpasang di Beranda
-                            </AlertTitle>
-                            <AlertDescription className="text-xs leading-relaxed text-amber-800">
-                                {deleteWarningMessage}
-                            </AlertDescription>
-                        </Alert>
-                    )}
-
-                    <DialogFooter className="pt-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            disabled={deleteForm.processing}
-                            onClick={closeDeleteDialog}
-                            className="h-auto rounded-full border-slate-200 px-5 py-2.5 text-xs font-semibold text-slate-700"
-                        >
-                            Batal
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            disabled={deleteForm.processing}
-                            onClick={handleDeleteConfirm}
-                            data-test="confirm-delete-homepage-media-button"
-                            className="h-auto rounded-full px-5 py-2.5 text-xs font-semibold"
-                        >
-                            {deleteForm.processing && (
-                                <Spinner
-                                    className="size-3.5"
-                                    aria-hidden="true"
-                                />
-                            )}
-                            {deleteForm.processing
-                                ? 'Menghapus...'
-                                : 'Hapus Foto'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                {deleteWarningMessage !== null && (
+                    <Alert
+                        variant="destructive"
+                        data-test="delete-active-warning"
+                        className="rounded-2xl border-amber-200 bg-amber-50 text-amber-900"
+                    >
+                        <AlertTriangle
+                            className="size-4 text-amber-700"
+                            aria-hidden="true"
+                        />
+                        <AlertTitle className="text-xs font-bold text-amber-900">
+                            Foto sedang terpasang di Beranda
+                        </AlertTitle>
+                        <AlertDescription className="text-xs leading-relaxed text-amber-800">
+                            {deleteWarningMessage}
+                        </AlertDescription>
+                    </Alert>
+                )}
+            </ConfirmDialog>
         </>
     );
 }

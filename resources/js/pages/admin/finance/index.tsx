@@ -1,6 +1,5 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import {
-    Loader2,
     Pencil,
     Plus,
     RotateCcw,
@@ -12,14 +11,23 @@ import {
 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import {
     destroy,
     index,
     store,
     update,
 } from '@/actions/App/Http/Controllers/Admin/FinanceTransactionController';
-import InputError from '@/components/input-error';
+import {
+    ConfirmDialog,
+    DataTable,
+    EmptyState,
+    FormErrorSummary,
+    MobileCardList,
+    Pagination,
+    ProcessingButton,
+} from '@/components/admin';
+import type { DataTableColumn, PaginationMeta } from '@/components/admin';
+import InputError, { getFieldErrorProps } from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -40,6 +48,10 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import {
+    createAdminRequestErrorHandlers,
+    notifyAdminNetworkError,
+} from '@/lib/admin-toast';
 import { formatIndonesianDate } from '@/lib/format-date';
 import { formatRupiah, isPositiveWholeRupiah } from '@/lib/format-rupiah';
 import { cn } from '@/lib/utils';
@@ -73,29 +85,13 @@ type FinanceFilters = {
     q: string | null;
 };
 
-type PaginationLink = {
-    label: string;
-    url: string | null;
-    active: boolean;
-};
-
-type FinancePagination = {
-    current_page: number;
-    last_page: number;
-    per_page: number;
-    total: number;
-    from: number | null;
-    to: number | null;
-    links: PaginationLink[];
-};
-
 type AdminFinanceProps = {
     transactions: AdminFinanceTransaction[];
     summary: FinanceSummaryData;
     categories: Record<TransactionTypeValue, string[]>;
     transaction_types: TransactionTypeOption[];
     filters: FinanceFilters;
-    pagination: FinancePagination;
+    pagination: PaginationMeta;
     total_transactions: number;
     default_transaction_date: string;
 };
@@ -111,6 +107,14 @@ type FinanceFormData = {
 const SEARCH_MAX_LENGTH = 100;
 const SEARCH_DEBOUNCE_MS = 350;
 const MAX_DESCRIPTION_LENGTH = 5000;
+
+const FINANCE_FIELD_LABELS: Record<string, string> = {
+    transaction_type: 'Jenis Transaksi',
+    transaction_date: 'Tanggal Transaksi',
+    category: 'Kategori',
+    amount: 'Nominal (Rupiah Bulat)',
+    description: 'Keterangan / Rincian Transaksi',
+};
 
 function buildQuery(filters: FinanceFilters): Record<string, string> {
     const query: Record<string, string> = {};
@@ -137,74 +141,6 @@ function buildPreservedMutationQuery(
     }
 
     return query;
-}
-
-function AdminFinancePagination({
-    pagination,
-}: {
-    pagination: FinancePagination;
-}) {
-    if (pagination.last_page <= 1) {
-        return null;
-    }
-
-    return (
-        <nav
-            aria-label="Navigasi halaman daftar transaksi"
-            className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:px-6"
-        >
-            <p className="text-xs text-slate-500">
-                Menampilkan{' '}
-                <span className="font-semibold text-slate-800">
-                    {pagination.from ?? 0}&ndash;{pagination.to ?? 0}
-                </span>{' '}
-                dari{' '}
-                <span className="font-semibold text-slate-800">
-                    {pagination.total}
-                </span>{' '}
-                transaksi
-            </p>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-                {pagination.links.map((link, itemIndex) => {
-                    if (link.url === null) {
-                        return (
-                            <span
-                                key={`${link.label}-${itemIndex}`}
-                                aria-hidden="true"
-                                className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-300"
-                            >
-                                {link.label}
-                            </span>
-                        );
-                    }
-
-                    if (link.active) {
-                        return (
-                            <span
-                                key={`${link.label}-${itemIndex}`}
-                                aria-current="page"
-                                className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-2xs"
-                            >
-                                {link.label}
-                            </span>
-                        );
-                    }
-
-                    return (
-                        <Link
-                            key={`${link.label}-${itemIndex}`}
-                            href={link.url}
-                            preserveScroll
-                            className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40"
-                        >
-                            {link.label}
-                        </Link>
-                    );
-                })}
-            </div>
-        </nav>
-    );
 }
 
 export default function AdminFinanceIndex({
@@ -264,8 +200,10 @@ export default function AdminFinanceIndex({
         }
     }, []);
 
-    const notifyNetworkError = useCallback((): void => {
-        toast.error('Gagal memuat catatan transaksi. Silakan coba lagi.');
+    const handleFilterFailure = useCallback((): void => {
+        notifyAdminNetworkError(
+            'Gagal memuat catatan transaksi. Silakan coba lagi.',
+        );
     }, []);
 
     const applyFilters = useCallback(
@@ -301,8 +239,8 @@ export default function AdminFinanceIndex({
                 preserveState: true,
                 preserveScroll: true,
                 onFinish: () => finishFiltering(serializedQuery),
-                onHttpException: notifyNetworkError,
-                onNetworkError: notifyNetworkError,
+                onHttpException: handleFilterFailure,
+                onNetworkError: handleFilterFailure,
             });
         },
         [
@@ -310,7 +248,7 @@ export default function AdminFinanceIndex({
             q,
             beginFiltering,
             finishFiltering,
-            notifyNetworkError,
+            handleFilterFailure,
         ],
     );
 
@@ -362,8 +300,8 @@ export default function AdminFinanceIndex({
                 preserveState: true,
                 preserveScroll: true,
                 onFinish: () => finishFiltering('{}'),
-                onHttpException: notifyNetworkError,
-                onNetworkError: notifyNetworkError,
+                onHttpException: handleFilterFailure,
+                onNetworkError: handleFilterFailure,
             },
         );
     };
@@ -437,19 +375,12 @@ export default function AdminFinanceIndex({
                         setEditingTransaction(null);
                         form.clearErrors();
                     },
-                    onError: () => {
-                        toast.error(
+                    ...createAdminRequestErrorHandlers({
+                        validationMessage:
                             'Gagal menyimpan perubahan transaksi. Periksa kembali isian formulir.',
-                        );
-                    },
-                    onHttpException: () => {
-                        toast.error(
+                        serverErrorMessage:
                             'Terjadi kesalahan server saat menyimpan transaksi.',
-                        );
-                    },
-                    onNetworkError: () => {
-                        toast.error('Koneksi terganggu. Silakan coba lagi.');
-                    },
+                    }),
                 },
             );
 
@@ -469,19 +400,12 @@ export default function AdminFinanceIndex({
                     amount: '',
                 });
             },
-            onError: () => {
-                toast.error(
+            ...createAdminRequestErrorHandlers({
+                validationMessage:
                     'Gagal mencatat transaksi. Periksa kembali isian formulir.',
-                );
-            },
-            onHttpException: () => {
-                toast.error(
+                serverErrorMessage:
                     'Terjadi kesalahan server saat menyimpan transaksi.',
-                );
-            },
-            onNetworkError: () => {
-                toast.error('Koneksi terganggu. Silakan coba lagi.');
-            },
+            }),
         });
     };
 
@@ -517,14 +441,10 @@ export default function AdminFinanceIndex({
                     setDeletingTransaction(null);
                     deleteForm.clearErrors();
                 },
-                onHttpException: () => {
-                    toast.error(
+                ...createAdminRequestErrorHandlers({
+                    serverErrorMessage:
                         'Terjadi kesalahan server saat menghapus transaksi.',
-                    );
-                },
-                onNetworkError: () => {
-                    toast.error('Koneksi terganggu. Silakan coba lagi.');
-                },
+                }),
             },
         );
     };
@@ -532,6 +452,104 @@ export default function AdminFinanceIndex({
     const summaryScopeText = hasActiveFilters
         ? 'Berdasarkan hasil filter aktif'
         : 'Seluruh catatan kas OSIS';
+
+    const columns: DataTableColumn<AdminFinanceTransaction>[] = [
+        {
+            id: 'transaction_date',
+            header: 'Tanggal',
+            cellClassName: 'font-medium whitespace-nowrap text-slate-500',
+            cell: (transaction) => (
+                <time dateTime={transaction.transaction_date}>
+                    {formatIndonesianDate(transaction.transaction_date)}
+                </time>
+            ),
+        },
+        {
+            id: 'transaction_type',
+            header: 'Jenis',
+            cellClassName: 'whitespace-nowrap',
+            cell: (transaction) => {
+                const isIncome = transaction.transaction_type === 'income';
+
+                return (
+                    <span
+                        className={cn(
+                            'inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold',
+                            isIncome
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : 'bg-rose-50 text-rose-700',
+                        )}
+                    >
+                        {transaction.transaction_type_label}
+                    </span>
+                );
+            },
+        },
+        {
+            id: 'category',
+            header: 'Kategori',
+            cellClassName: 'font-semibold whitespace-nowrap text-slate-800',
+            cell: (transaction) => transaction.category,
+        },
+        {
+            id: 'description',
+            header: 'Keterangan',
+            cellClassName: 'max-w-sm text-slate-600',
+            cell: (transaction) => transaction.description,
+        },
+        {
+            id: 'amount',
+            header: 'Nominal',
+            align: 'right',
+            cell: (transaction) => {
+                const isIncome = transaction.transaction_type === 'income';
+
+                return (
+                    <span
+                        className={cn(
+                            'font-display font-bold whitespace-nowrap',
+                            isIncome ? 'text-emerald-600' : 'text-rose-600',
+                        )}
+                    >
+                        {isIncome ? '+ ' : '- '}
+                        {formatRupiah(transaction.amount)}
+                    </span>
+                );
+            },
+        },
+        {
+            id: 'actions',
+            header: 'Aksi',
+            align: 'right',
+            cellClassName: 'whitespace-nowrap',
+            cell: (transaction) => (
+                <div className="inline-flex items-center gap-1.5">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEditModal(transaction)}
+                        aria-label={`Ubah transaksi ${transaction.category}`}
+                        className="rounded-full text-xs font-semibold text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
+                    >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                        Ubah
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openDeleteDialog(transaction)}
+                        aria-label={`Hapus transaksi ${transaction.category}`}
+                        className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:ring-red-200"
+                    >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                        Hapus
+                    </Button>
+                </div>
+            ),
+        },
+    ];
 
     return (
         <>
@@ -712,9 +730,13 @@ export default function AdminFinanceIndex({
 
                             <div className="flex items-center gap-2">
                                 {isFiltering && (
-                                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand">
-                                        <Loader2
-                                            className="size-3.5 animate-spin motion-reduce:animate-none"
+                                    <span
+                                        role="status"
+                                        aria-live="polite"
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand"
+                                    >
+                                        <Spinner
+                                            className="size-3.5 motion-reduce:animate-none"
                                             aria-hidden="true"
                                         />
                                         Memuat...
@@ -833,21 +855,12 @@ export default function AdminFinanceIndex({
                     </div>
 
                     {total_transactions === 0 ? (
-                        <div
-                            className="px-6 py-12 text-center sm:py-16"
+                        <EmptyState
+                            icon={Wallet}
                             data-test="finance-empty-state"
-                        >
-                            <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                                <Wallet className="size-6" aria-hidden="true" />
-                            </span>
-                            <h3 className="font-display text-base font-bold text-slate-900">
-                                Belum ada catatan transaksi
-                            </h3>
-                            <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
-                                Catat transaksi pemasukan atau pengeluaran
-                                pertama untuk mulai memantau saldo Dana OSIS.
-                            </p>
-                            <div className="mt-5">
+                            title="Belum ada catatan transaksi"
+                            description="Catat transaksi pemasukan atau pengeluaran pertama untuk mulai memantau saldo Dana OSIS."
+                            action={
                                 <Button
                                     type="button"
                                     onClick={openCreateModal}
@@ -859,24 +872,16 @@ export default function AdminFinanceIndex({
                                     />
                                     Catat Transaksi Pertama
                                 </Button>
-                            </div>
-                        </div>
+                            }
+                        />
                     ) : transactions.length === 0 ? (
-                        <div
-                            className="px-6 py-12 text-center sm:py-16"
+                        <EmptyState
+                            icon={Search}
+                            tone="muted"
                             data-test="finance-filtered-empty-state"
-                        >
-                            <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-                                <Search className="size-6" aria-hidden="true" />
-                            </span>
-                            <h3 className="font-display text-base font-bold text-slate-900">
-                                Tidak ada transaksi yang sesuai
-                            </h3>
-                            <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
-                                Coba ubah kata kunci pencarian atau pilih jenis
-                                transaksi lain untuk melihat catatan kas.
-                            </p>
-                            <div className="mt-5">
+                            title="Tidak ada transaksi yang sesuai"
+                            description="Coba ubah kata kunci pencarian atau pilih jenis transaksi lain untuk melihat catatan kas."
+                            action={
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -889,8 +894,8 @@ export default function AdminFinanceIndex({
                                     />
                                     Reset Filter
                                 </Button>
-                            </div>
-                        </div>
+                            }
+                        />
                     ) : (
                         <div
                             aria-busy={isFiltering}
@@ -899,94 +904,60 @@ export default function AdminFinanceIndex({
                                 isFiltering && 'opacity-60',
                             )}
                         >
-                            <div className="divide-y divide-slate-100 md:hidden">
-                                {transactions.map((transaction) => {
+                            <MobileCardList
+                                items={transactions}
+                                getItemKey={(transaction) => transaction.id}
+                                itemTestId="finance-mobile-card"
+                                renderHeader={(transaction) => {
                                     const isIncome =
                                         transaction.transaction_type ===
                                         'income';
 
                                     return (
-                                        <article
-                                            key={transaction.id}
-                                            data-test="finance-mobile-card"
-                                            className="space-y-2.5 p-4"
-                                        >
-                                            <div className="flex items-start justify-between gap-3">
-                                                <div className="min-w-0 space-y-1">
-                                                    <div className="flex flex-wrap items-center gap-1.5">
-                                                        <span
-                                                            className={cn(
-                                                                'rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wide uppercase',
-                                                                isIncome
-                                                                    ? 'bg-emerald-50 text-emerald-700'
-                                                                    : 'bg-rose-50 text-rose-700',
-                                                            )}
-                                                        >
-                                                            {
-                                                                transaction.transaction_type_label
-                                                            }
-                                                        </span>
-                                                        <time
-                                                            dateTime={
-                                                                transaction.transaction_date
-                                                            }
-                                                            className="text-[11px] text-slate-500"
-                                                        >
-                                                            {formatIndonesianDate(
-                                                                transaction.transaction_date,
-                                                            )}
-                                                        </time>
-                                                    </div>
-                                                    <p className="text-xs font-bold text-slate-900">
-                                                        {transaction.category}
-                                                    </p>
-                                                </div>
-
-                                                <div className="flex shrink-0 items-center gap-1">
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() =>
-                                                            openEditModal(
-                                                                transaction,
-                                                            )
-                                                        }
-                                                        aria-label={`Ubah transaksi ${transaction.category}`}
-                                                        className="rounded-full text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
-                                                    >
-                                                        <Pencil
-                                                            className="size-4"
-                                                            aria-hidden="true"
-                                                        />
-                                                    </Button>
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() =>
-                                                            openDeleteDialog(
-                                                                transaction,
-                                                            )
-                                                        }
-                                                        aria-label={`Hapus transaksi ${transaction.category}`}
-                                                        className="rounded-full text-slate-600 hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-200"
-                                                    >
-                                                        <Trash2
-                                                            className="size-4"
-                                                            aria-hidden="true"
-                                                        />
-                                                    </Button>
-                                                </div>
+                                        <div className="min-w-0 space-y-1">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span
+                                                    className={cn(
+                                                        'rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wide uppercase',
+                                                        isIncome
+                                                            ? 'bg-emerald-50 text-emerald-700'
+                                                            : 'bg-rose-50 text-rose-700',
+                                                    )}
+                                                >
+                                                    {
+                                                        transaction.transaction_type_label
+                                                    }
+                                                </span>
+                                                <time
+                                                    dateTime={
+                                                        transaction.transaction_date
+                                                    }
+                                                    className="text-[11px] text-slate-500"
+                                                >
+                                                    {formatIndonesianDate(
+                                                        transaction.transaction_date,
+                                                    )}
+                                                </time>
                                             </div>
+                                            <p className="text-xs font-bold text-slate-900">
+                                                {transaction.category}
+                                            </p>
+                                        </div>
+                                    );
+                                }}
+                                renderContent={(transaction) => {
+                                    const isIncome =
+                                        transaction.transaction_type ===
+                                        'income';
 
+                                    return (
+                                        <div className="space-y-2.5">
                                             <p className="text-xs leading-relaxed text-slate-600">
                                                 {transaction.description}
                                             </p>
-
                                             <p
                                                 className={cn(
-                                                    'font-display text-sm font-extrabold',
+                                                    'font-display text-sm font-extrabold break-words',
                                                     isIncome
                                                         ? 'text-emerald-600'
                                                         : 'text-rose-600',
@@ -997,159 +968,59 @@ export default function AdminFinanceIndex({
                                                     transaction.amount,
                                                 )}
                                             </p>
-                                        </article>
+                                        </div>
                                     );
-                                })}
-                            </div>
+                                }}
+                                renderActions={(transaction) => (
+                                    <>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() =>
+                                                openEditModal(transaction)
+                                            }
+                                            aria-label={`Ubah transaksi ${transaction.category}`}
+                                            className="rounded-full text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
+                                        >
+                                            <Pencil
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() =>
+                                                openDeleteDialog(transaction)
+                                            }
+                                            aria-label={`Hapus transaksi ${transaction.category}`}
+                                            className="rounded-full text-slate-600 hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-200"
+                                        >
+                                            <Trash2
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                    </>
+                                )}
+                            />
 
-                            <div className="hidden overflow-x-auto md:block">
-                                <table className="w-full border-collapse text-left">
-                                    <thead>
-                                        <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Tanggal
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Jenis
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Kategori
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Keterangan
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5 text-right"
-                                            >
-                                                Nominal
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5 text-right"
-                                            >
-                                                Aksi
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-100 text-xs">
-                                        {transactions.map((transaction) => {
-                                            const isIncome =
-                                                transaction.transaction_type ===
-                                                'income';
+                            <DataTable
+                                columns={columns}
+                                data={transactions}
+                                getRowKey={(transaction) => transaction.id}
+                                rowTestId="finance-table-row"
+                                bodyClassName="text-xs"
+                                caption="Catatan Pemasukan dan Pengeluaran Dana OSIS"
+                            />
 
-                                            return (
-                                                <tr
-                                                    key={transaction.id}
-                                                    data-test="finance-table-row"
-                                                    className="transition-colors hover:bg-slate-50/70"
-                                                >
-                                                    <td className="px-6 py-4 font-medium whitespace-nowrap text-slate-500">
-                                                        <time
-                                                            dateTime={
-                                                                transaction.transaction_date
-                                                            }
-                                                        >
-                                                            {formatIndonesianDate(
-                                                                transaction.transaction_date,
-                                                            )}
-                                                        </time>
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap">
-                                                        <span
-                                                            className={cn(
-                                                                'inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold',
-                                                                isIncome
-                                                                    ? 'bg-emerald-50 text-emerald-700'
-                                                                    : 'bg-rose-50 text-rose-700',
-                                                            )}
-                                                        >
-                                                            {
-                                                                transaction.transaction_type_label
-                                                            }
-                                                        </span>
-                                                    </td>
-                                                    <td className="px-6 py-4 font-semibold whitespace-nowrap text-slate-800">
-                                                        {transaction.category}
-                                                    </td>
-                                                    <td className="max-w-sm px-6 py-4 text-slate-600">
-                                                        {
-                                                            transaction.description
-                                                        }
-                                                    </td>
-                                                    <td
-                                                        className={cn(
-                                                            'px-6 py-4 text-right font-display font-bold whitespace-nowrap',
-                                                            isIncome
-                                                                ? 'text-emerald-600'
-                                                                : 'text-rose-600',
-                                                        )}
-                                                    >
-                                                        {isIncome ? '+ ' : '- '}
-                                                        {formatRupiah(
-                                                            transaction.amount,
-                                                        )}
-                                                    </td>
-                                                    <td className="px-6 py-4 text-right whitespace-nowrap">
-                                                        <div className="inline-flex items-center gap-1.5">
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                onClick={() =>
-                                                                    openEditModal(
-                                                                        transaction,
-                                                                    )
-                                                                }
-                                                                aria-label={`Ubah transaksi ${transaction.category}`}
-                                                                className="rounded-full text-xs font-semibold text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
-                                                            >
-                                                                <Pencil
-                                                                    className="size-3.5"
-                                                                    aria-hidden="true"
-                                                                />
-                                                                Ubah
-                                                            </Button>
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                onClick={() =>
-                                                                    openDeleteDialog(
-                                                                        transaction,
-                                                                    )
-                                                                }
-                                                                aria-label={`Hapus transaksi ${transaction.category}`}
-                                                                className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:ring-red-200"
-                                                            >
-                                                                <Trash2
-                                                                    className="size-3.5"
-                                                                    aria-hidden="true"
-                                                                />
-                                                                Hapus
-                                                            </Button>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            <AdminFinancePagination pagination={pagination} />
+                            <Pagination
+                                pagination={pagination}
+                                itemLabel="transaksi"
+                                ariaLabel="Navigasi halaman daftar transaksi"
+                            />
                         </div>
                     )}
                 </section>
@@ -1165,6 +1036,11 @@ export default function AdminFinanceIndex({
             >
                 <DialogContent
                     showCloseButton={!form.processing}
+                    onEscapeKeyDown={(event) => {
+                        if (form.processing) {
+                            event.preventDefault();
+                        }
+                    }}
                     className="max-h-[90vh] overflow-y-auto rounded-3xl border-slate-200 bg-white p-6 sm:max-w-lg"
                 >
                     <DialogHeader>
@@ -1181,6 +1057,11 @@ export default function AdminFinanceIndex({
                     </DialogHeader>
 
                     <form onSubmit={handleFormSubmit} className="space-y-4">
+                        <FormErrorSummary
+                            errors={form.errors}
+                            fieldLabels={FINANCE_FIELD_LABELS}
+                        />
+
                         <div className="grid gap-1.5">
                             <span className="text-xs font-semibold text-slate-700">
                                 Jenis Transaksi
@@ -1261,16 +1142,10 @@ export default function AdminFinanceIndex({
                                             event.target.value,
                                         )
                                     }
-                                    aria-invalid={
-                                        form.errors.transaction_date
-                                            ? true
-                                            : undefined
-                                    }
-                                    aria-describedby={
-                                        form.errors.transaction_date
-                                            ? 'finance-transaction-date-error'
-                                            : undefined
-                                    }
+                                    {...getFieldErrorProps(
+                                        'finance-transaction-date-error',
+                                        form.errors.transaction_date,
+                                    )}
                                     className="h-11 rounded-2xl border-slate-200 bg-slate-50/70 px-4 text-sm focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                                 />
                                 <InputError
@@ -1297,16 +1172,10 @@ export default function AdminFinanceIndex({
                                     <SelectTrigger
                                         id="finance-category"
                                         data-test="finance-category-select"
-                                        aria-invalid={
-                                            form.errors.category
-                                                ? true
-                                                : undefined
-                                        }
-                                        aria-describedby={
-                                            form.errors.category
-                                                ? 'finance-category-error'
-                                                : undefined
-                                        }
+                                        {...getFieldErrorProps(
+                                            'finance-category-error',
+                                            form.errors.category,
+                                        )}
                                         className="h-11 rounded-2xl border-slate-200 bg-slate-50/70 px-4 text-sm focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                                     >
                                         <SelectValue placeholder="Pilih kategori..." />
@@ -1350,14 +1219,11 @@ export default function AdminFinanceIndex({
                                 }}
                                 placeholder="Contoh: 500000"
                                 autoComplete="off"
-                                aria-invalid={
-                                    form.errors.amount ? true : undefined
-                                }
-                                aria-describedby={
-                                    form.errors.amount
-                                        ? 'finance-amount-error'
-                                        : 'finance-amount-help'
-                                }
+                                {...getFieldErrorProps(
+                                    'finance-amount-error',
+                                    form.errors.amount,
+                                    'finance-amount-help',
+                                )}
                                 className="h-11 rounded-2xl border-slate-200 bg-slate-50/70 px-4 text-sm font-semibold text-slate-900 focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                             />
                             <p
@@ -1403,15 +1269,11 @@ export default function AdminFinanceIndex({
                                     )
                                 }
                                 placeholder="Tuliskan rincian sumber pemasukan atau penggunaan dana..."
-                                aria-invalid={
-                                    form.errors.description ? true : undefined
-                                }
-                                aria-describedby={
-                                    form.errors.description
-                                        ? 'finance-description-error'
-                                        : undefined
-                                }
-                                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-slate-900 outline-none focus:border-brand focus:bg-white focus:ring-3 focus:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50"
+                                {...getFieldErrorProps(
+                                    'finance-description-error',
+                                    form.errors.description,
+                                )}
+                                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-slate-900 outline-none focus:border-brand focus:bg-white focus:ring-3 focus:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
                             />
                             <InputError
                                 id="finance-description-error"
@@ -1429,118 +1291,76 @@ export default function AdminFinanceIndex({
                             >
                                 Batal
                             </Button>
-                            <Button
+                            <ProcessingButton
                                 type="submit"
-                                disabled={form.processing}
+                                processing={form.processing}
+                                processingLabel="Menyimpan..."
                                 data-test="save-transaction-button"
                                 className="h-auto rounded-full bg-brand px-6 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:ring-brand/40"
                             >
-                                {form.processing && (
-                                    <Spinner
-                                        className="size-3.5"
-                                        aria-hidden="true"
-                                    />
-                                )}
-                                {form.processing
-                                    ? 'Menyimpan...'
-                                    : editingTransaction !== null
-                                      ? 'Simpan Perubahan'
-                                      : 'Simpan Transaksi'}
-                            </Button>
+                                {editingTransaction !== null
+                                    ? 'Simpan Perubahan'
+                                    : 'Simpan Transaksi'}
+                            </ProcessingButton>
                         </DialogFooter>
                     </form>
                 </DialogContent>
             </Dialog>
 
-            <Dialog
+            <ConfirmDialog
                 open={deletingTransaction !== null}
                 onOpenChange={(open) => {
                     if (!open) {
                         closeDeleteDialog();
                     }
                 }}
+                title="Hapus Catatan Transaksi?"
+                description={
+                    deletingTransaction !== null
+                        ? `Catatan ${deletingTransaction.transaction_type_label.toLowerCase()} "${deletingTransaction.category}" (${deletingTransaction.description}) sebesar ${formatRupiah(deletingTransaction.amount)} akan dihapus permanen dan ringkasan saldo akan diperbarui.`
+                        : 'Catatan transaksi yang dihapus tidak dapat dikembalikan.'
+                }
+                confirmLabel="Hapus Transaksi"
+                processingLabel="Menghapus..."
+                processing={deleteForm.processing}
+                onConfirm={handleDeleteConfirm}
+                confirmTestId="confirm-delete-transaction-button"
             >
-                <DialogContent
-                    showCloseButton={!deleteForm.processing}
-                    className="rounded-3xl border-slate-200 bg-white p-6 sm:max-w-md"
-                >
-                    <DialogHeader>
-                        <DialogTitle className="font-display text-lg font-bold text-slate-900">
-                            Hapus Catatan Transaksi?
-                        </DialogTitle>
-                        <DialogDescription className="text-xs leading-relaxed text-slate-600">
-                            {deletingTransaction !== null
-                                ? `Catatan ${deletingTransaction.transaction_type_label.toLowerCase()} "${deletingTransaction.category}" (${deletingTransaction.description}) sebesar ${formatRupiah(deletingTransaction.amount)} akan dihapus permanen dan ringkasan saldo akan diperbarui.`
-                                : 'Catatan transaksi yang dihapus tidak dapat dikembalikan.'}
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    {deletingTransaction !== null && (
-                        <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs">
-                            <div className="flex items-center justify-between gap-2">
-                                <span
-                                    className={cn(
-                                        'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
-                                        deletingTransaction.transaction_type ===
-                                            'income'
-                                            ? 'bg-emerald-50 text-emerald-700'
-                                            : 'bg-rose-50 text-rose-700',
-                                    )}
-                                >
-                                    {deletingTransaction.transaction_type_label}
-                                </span>
-                                <span
-                                    className={cn(
-                                        'font-display font-bold',
-                                        deletingTransaction.transaction_type ===
-                                            'income'
-                                            ? 'text-emerald-600'
-                                            : 'text-rose-600',
-                                    )}
-                                >
-                                    {formatRupiah(deletingTransaction.amount)}
-                                </span>
-                            </div>
-                            <p className="mt-2 font-semibold text-slate-900">
-                                {deletingTransaction.category}
-                            </p>
-                            <p className="mt-1 line-clamp-2 text-slate-600">
-                                {deletingTransaction.description}
-                            </p>
+                {deletingTransaction !== null && (
+                    <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                            <span
+                                className={cn(
+                                    'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
+                                    deletingTransaction.transaction_type ===
+                                        'income'
+                                        ? 'bg-emerald-50 text-emerald-700'
+                                        : 'bg-rose-50 text-rose-700',
+                                )}
+                            >
+                                {deletingTransaction.transaction_type_label}
+                            </span>
+                            <span
+                                className={cn(
+                                    'font-display font-bold',
+                                    deletingTransaction.transaction_type ===
+                                        'income'
+                                        ? 'text-emerald-600'
+                                        : 'text-rose-600',
+                                )}
+                            >
+                                {formatRupiah(deletingTransaction.amount)}
+                            </span>
                         </div>
-                    )}
-
-                    <DialogFooter className="pt-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            disabled={deleteForm.processing}
-                            onClick={closeDeleteDialog}
-                            className="h-auto rounded-full border-slate-200 px-5 py-2.5 text-xs font-semibold text-slate-700"
-                        >
-                            Batal
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            disabled={deleteForm.processing}
-                            onClick={handleDeleteConfirm}
-                            data-test="confirm-delete-transaction-button"
-                            className="h-auto rounded-full px-5 py-2.5 text-xs font-semibold"
-                        >
-                            {deleteForm.processing && (
-                                <Spinner
-                                    className="size-3.5"
-                                    aria-hidden="true"
-                                />
-                            )}
-                            {deleteForm.processing
-                                ? 'Menghapus...'
-                                : 'Hapus Transaksi'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                        <p className="mt-2 font-semibold text-slate-900">
+                            {deletingTransaction.category}
+                        </p>
+                        <p className="mt-1 line-clamp-2 text-slate-600">
+                            {deletingTransaction.description}
+                        </p>
+                    </div>
+                )}
+            </ConfirmDialog>
         </>
     );
 }

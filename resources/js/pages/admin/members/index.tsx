@@ -1,28 +1,36 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import {
     AlertCircle,
     Filter,
     ImageOff,
-    Loader2,
     Pencil,
     Plus,
     RotateCcw,
     Search,
     Trash2,
-    Upload,
     Users,
 } from 'lucide-react';
-import type { ChangeEvent, FormEvent } from 'react';
+import type { FormEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import {
     destroy,
     index,
     store,
     update,
 } from '@/actions/App/Http/Controllers/Admin/MemberController';
-import InputError from '@/components/input-error';
-import SmartImage, { SMART_IMAGE_FALLBACK } from '@/components/smart-image';
+import {
+    ConfirmDialog,
+    DataTable,
+    EmptyState,
+    FormErrorSummary,
+    ImageUploadField,
+    MobileCardList,
+    Pagination,
+    ProcessingButton,
+} from '@/components/admin';
+import type { DataTableColumn, PaginationMeta } from '@/components/admin';
+import InputError, { getFieldErrorProps } from '@/components/input-error';
+import SmartImage from '@/components/smart-image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -44,6 +52,10 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import {
+    createAdminRequestErrorHandlers,
+    notifyAdminNetworkError,
+} from '@/lib/admin-toast';
 import { cn } from '@/lib/utils';
 
 type MemberGender = 'male' | 'female';
@@ -75,28 +87,12 @@ type MemberFilters = {
     q: string | null;
 };
 
-type PaginationLink = {
-    label: string;
-    url: string | null;
-    active: boolean;
-};
-
-type MemberPagination = {
-    current_page: number;
-    last_page: number;
-    per_page: number;
-    total: number;
-    from: number | null;
-    to: number | null;
-    links: PaginationLink[];
-};
-
 type AdminMembersProps = {
     members: AdminMember[];
     divisions: DivisionOption[];
     genders: GenderOption[];
     filters: MemberFilters;
-    pagination: MemberPagination;
+    pagination: PaginationMeta;
     total_members: number;
 };
 
@@ -112,6 +108,14 @@ type MemberFormData = {
 const SEARCH_MAX_LENGTH = 100;
 const SEARCH_DEBOUNCE_MS = 350;
 
+const MEMBER_FIELD_LABELS: Record<string, string> = {
+    photo_path: 'Foto Profil',
+    name: 'Nama Lengkap',
+    division_id: 'Divisi',
+    gender: 'Jenis Kelamin',
+    vision_mission: 'Visi & Misi',
+};
+
 function buildQuery(filters: MemberFilters): Record<string, string> {
     const query: Record<string, string> = {};
 
@@ -124,74 +128,6 @@ function buildQuery(filters: MemberFilters): Record<string, string> {
     }
 
     return query;
-}
-
-function AdminMembersPagination({
-    pagination,
-}: {
-    pagination: MemberPagination;
-}) {
-    if (pagination.last_page <= 1) {
-        return null;
-    }
-
-    return (
-        <nav
-            aria-label="Navigasi halaman daftar anggota"
-            className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:px-6"
-        >
-            <p className="text-xs text-slate-500">
-                Menampilkan{' '}
-                <span className="font-semibold text-slate-800">
-                    {pagination.from ?? 0}&ndash;{pagination.to ?? 0}
-                </span>{' '}
-                dari{' '}
-                <span className="font-semibold text-slate-800">
-                    {pagination.total}
-                </span>{' '}
-                anggota
-            </p>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-                {pagination.links.map((link, itemIndex) => {
-                    if (link.url === null) {
-                        return (
-                            <span
-                                key={`${link.label}-${itemIndex}`}
-                                aria-hidden="true"
-                                className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-300"
-                            >
-                                {link.label}
-                            </span>
-                        );
-                    }
-
-                    if (link.active) {
-                        return (
-                            <span
-                                key={`${link.label}-${itemIndex}`}
-                                aria-current="page"
-                                className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-2xs"
-                            >
-                                {link.label}
-                            </span>
-                        );
-                    }
-
-                    return (
-                        <Link
-                            key={`${link.label}-${itemIndex}`}
-                            href={link.url}
-                            preserveScroll
-                            className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40"
-                        >
-                            {link.label}
-                        </Link>
-                    );
-                })}
-            </div>
-        </nav>
-    );
 }
 
 export default function AdminMembersIndex({
@@ -209,11 +145,9 @@ export default function AdminMembersIndex({
     const [deletingMember, setDeletingMember] = useState<AdminMember | null>(
         null,
     );
-    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [searchTerm, setSearchTerm] = useState(filters.q ?? '');
     const [isFiltering, setIsFiltering] = useState(false);
 
-    const fileInputRef = useRef<HTMLInputElement | null>(null);
     const submittedQueryRef = useRef<string | null>(filters.q ?? null);
     const pendingVisitsRef = useRef(0);
     const pendingQueryRef = useRef<string | null>(null);
@@ -237,21 +171,6 @@ export default function AdminMembersIndex({
     const hasActiveFilters = division_id !== null || q !== null;
     const hasDivisions = divisions.length > 0;
 
-    useEffect(() => {
-        if (form.data.photo_path === null) {
-            setPreviewUrl(null);
-
-            return;
-        }
-
-        const objectUrl = URL.createObjectURL(form.data.photo_path);
-        setPreviewUrl(objectUrl);
-
-        return () => {
-            URL.revokeObjectURL(objectUrl);
-        };
-    }, [form.data.photo_path]);
-
     const beginFiltering = useCallback((serializedQuery: string): void => {
         pendingQueryRef.current = serializedQuery;
         pendingVisitsRef.current += 1;
@@ -270,8 +189,10 @@ export default function AdminMembersIndex({
         }
     }, []);
 
-    const notifyNetworkError = useCallback((): void => {
-        toast.error('Gagal memuat daftar anggota. Silakan coba lagi.');
+    const handleFilterFailure = useCallback((): void => {
+        notifyAdminNetworkError(
+            'Gagal memuat daftar anggota. Silakan coba lagi.',
+        );
     }, []);
 
     const applyFilters = useCallback(
@@ -307,11 +228,11 @@ export default function AdminMembersIndex({
                 preserveState: true,
                 preserveScroll: true,
                 onFinish: () => finishFiltering(serializedQuery),
-                onHttpException: notifyNetworkError,
-                onNetworkError: notifyNetworkError,
+                onHttpException: handleFilterFailure,
+                onNetworkError: handleFilterFailure,
             });
         },
-        [division_id, q, beginFiltering, finishFiltering, notifyNetworkError],
+        [division_id, q, beginFiltering, finishFiltering, handleFilterFailure],
     );
 
     useEffect(() => {
@@ -362,20 +283,13 @@ export default function AdminMembersIndex({
                 preserveState: true,
                 preserveScroll: true,
                 onFinish: () => finishFiltering('{}'),
-                onHttpException: notifyNetworkError,
-                onNetworkError: notifyNetworkError,
+                onHttpException: handleFilterFailure,
+                onNetworkError: handleFilterFailure,
             },
         );
     };
 
-    const clearFileInput = (): void => {
-        if (fileInputRef.current !== null) {
-            fileInputRef.current.value = '';
-        }
-    };
-
     const openCreateModal = (): void => {
-        clearFileInput();
         setEditingMember(null);
         form.setData({
             name: '',
@@ -390,7 +304,6 @@ export default function AdminMembersIndex({
     };
 
     const openEditModal = (member: AdminMember): void => {
-        clearFileInput();
         setEditingMember(member);
         form.setData({
             name: member.name,
@@ -409,21 +322,21 @@ export default function AdminMembersIndex({
             return;
         }
 
-        clearFileInput();
         setFormModalOpen(false);
         setEditingMember(null);
         form.setData('photo_path', null);
         form.clearErrors();
     };
 
-    const handleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
-        const selectedFile = event.target.files?.[0] ?? null;
+    const handleFileChange = (selectedFile: File | null): void => {
+        form.clearErrors('photo_path');
 
         if (selectedFile === null) {
+            form.setData('photo_path', null);
+
             return;
         }
 
-        form.clearErrors('photo_path');
         form.setData((previous) => ({
             ...previous,
             photo_path: selectedFile,
@@ -431,14 +344,7 @@ export default function AdminMembersIndex({
         }));
     };
 
-    const handleClearSelectedFile = (): void => {
-        clearFileInput();
-        form.clearErrors('photo_path');
-        form.setData('photo_path', null);
-    };
-
     const handleStageRemovePhoto = (): void => {
-        clearFileInput();
         form.clearErrors('photo_path');
         form.setData((previous) => ({
             ...previous,
@@ -463,7 +369,6 @@ export default function AdminMembersIndex({
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
-                clearFileInput();
                 setFormModalOpen(false);
                 setEditingMember(null);
                 form.setData({
@@ -475,17 +380,12 @@ export default function AdminMembersIndex({
                     remove_photo: false,
                 });
             },
-            onError: () => {
-                toast.error(
+            ...createAdminRequestErrorHandlers({
+                validationMessage:
                     'Gagal menyimpan data anggota. Periksa kembali isian formulir.',
-                );
-            },
-            onHttpException: () => {
-                toast.error('Terjadi kesalahan server saat menyimpan anggota.');
-            },
-            onNetworkError: () => {
-                toast.error('Koneksi terganggu. Silakan coba lagi.');
-            },
+                serverErrorMessage:
+                    'Terjadi kesalahan server saat menyimpan anggota.',
+            }),
         });
     };
 
@@ -514,21 +414,12 @@ export default function AdminMembersIndex({
                 setDeletingMember(null);
                 deleteForm.clearErrors();
             },
-            onHttpException: () => {
-                toast.error('Terjadi kesalahan server saat menghapus anggota.');
-            },
-            onNetworkError: () => {
-                toast.error('Koneksi terganggu. Silakan coba lagi.');
-            },
+            ...createAdminRequestErrorHandlers({
+                serverErrorMessage:
+                    'Terjadi kesalahan server saat menghapus anggota.',
+            }),
         });
     };
-
-    const modalPreviewSrc =
-        previewUrl !== null
-            ? previewUrl
-            : editingMember !== null && !form.data.remove_photo
-              ? editingMember.photo_url
-              : SMART_IMAGE_FALLBACK;
 
     let photoStatusText = 'Menggunakan placeholder bawaan (foto opsional).';
     if (form.data.photo_path !== null) {
@@ -539,6 +430,80 @@ export default function AdminMembersIndex({
     } else if (editingMember !== null && editingMember.has_photo) {
         photoStatusText = 'Menggunakan foto profil tersimpan saat ini.';
     }
+
+    const columns: DataTableColumn<AdminMember>[] = [
+        {
+            id: 'member',
+            header: 'Anggota',
+            cell: (member) => (
+                <div className="flex items-center gap-3">
+                    <SmartImage
+                        src={member.photo_url}
+                        alt={`Foto ${member.name}`}
+                        className="size-10 shrink-0 rounded-xl object-cover object-top"
+                    />
+                    <span className="font-semibold text-slate-900">
+                        {member.name}
+                    </span>
+                </div>
+            ),
+        },
+        {
+            id: 'division',
+            header: 'Divisi',
+            cell: (member) => (
+                <Badge
+                    variant="outline"
+                    className="rounded-full border-blue-200 bg-brand-soft px-3 py-1 text-xs font-semibold text-brand"
+                >
+                    {member.division_name}
+                </Badge>
+            ),
+        },
+        {
+            id: 'gender',
+            header: 'Kategori',
+            cellClassName: 'text-xs font-semibold text-slate-700',
+            cell: (member) => member.gender_label,
+        },
+        {
+            id: 'vision_mission',
+            header: 'Visi & Misi',
+            cellClassName: 'max-w-xs truncate text-xs text-slate-500',
+            cell: (member) => member.vision_mission,
+        },
+        {
+            id: 'actions',
+            header: 'Aksi',
+            align: 'right',
+            cell: (member) => (
+                <div className="inline-flex items-center gap-1.5">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEditModal(member)}
+                        aria-label={`Ubah ${member.name}`}
+                        className="rounded-full text-xs font-semibold text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
+                    >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                        Ubah
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openDeleteDialog(member)}
+                        aria-label={`Hapus ${member.name}`}
+                        className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:ring-red-200"
+                    >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                        Hapus
+                    </Button>
+                </div>
+            ),
+        },
+    ];
 
     return (
         <>
@@ -592,9 +557,13 @@ export default function AdminMembersIndex({
 
                             <div className="flex items-center gap-2">
                                 {isFiltering && (
-                                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand">
-                                        <Loader2
-                                            className="size-3.5 animate-spin motion-reduce:animate-none"
+                                    <span
+                                        role="status"
+                                        aria-live="polite"
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand"
+                                    >
+                                        <Spinner
+                                            className="size-3.5 motion-reduce:animate-none"
                                             aria-hidden="true"
                                         />
                                         Memuat...
@@ -705,21 +674,12 @@ export default function AdminMembersIndex({
                     </div>
 
                     {total_members === 0 ? (
-                        <div
-                            className="px-6 py-12 text-center sm:py-16"
+                        <EmptyState
+                            icon={Users}
                             data-test="members-empty-state"
-                        >
-                            <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                                <Users className="size-6" aria-hidden="true" />
-                            </span>
-                            <h3 className="font-display text-base font-bold text-slate-900">
-                                Belum ada data anggota
-                            </h3>
-                            <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
-                                Tambahkan anggota pertama untuk menampilkan
-                                daftar pengurus OSIS pada website publik.
-                            </p>
-                            <div className="mt-5">
+                            title="Belum ada data anggota"
+                            description="Tambahkan anggota pertama untuk menampilkan daftar pengurus OSIS pada website publik."
+                            action={
                                 <Button
                                     type="button"
                                     onClick={openCreateModal}
@@ -731,24 +691,16 @@ export default function AdminMembersIndex({
                                     />
                                     Tambah Anggota Pertama
                                 </Button>
-                            </div>
-                        </div>
+                            }
+                        />
                     ) : members.length === 0 ? (
-                        <div
-                            className="px-6 py-12 text-center sm:py-16"
+                        <EmptyState
+                            icon={Search}
+                            tone="muted"
                             data-test="members-filtered-empty-state"
-                        >
-                            <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-                                <Search className="size-6" aria-hidden="true" />
-                            </span>
-                            <h3 className="font-display text-base font-bold text-slate-900">
-                                Tidak ada anggota yang sesuai
-                            </h3>
-                            <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
-                                Coba ubah kata kunci pencarian atau pilih divisi
-                                lain untuk melihat data anggota.
-                            </p>
-                            <div className="mt-5">
+                            title="Tidak ada anggota yang sesuai"
+                            description="Coba ubah kata kunci pencarian atau pilih divisi lain untuk melihat data anggota."
+                            action={
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -761,8 +713,8 @@ export default function AdminMembersIndex({
                                     />
                                     Reset Filter
                                 </Button>
-                            </div>
-                        </div>
+                            }
+                        />
                     ) : (
                         <div
                             aria-busy={isFiltering}
@@ -771,197 +723,86 @@ export default function AdminMembersIndex({
                                 isFiltering && 'opacity-60',
                             )}
                         >
-                            <div className="divide-y divide-slate-100 md:hidden">
-                                {members.map((member) => (
-                                    <article
-                                        key={member.id}
-                                        data-test="member-mobile-card"
-                                        className="space-y-2.5 p-4"
-                                    >
-                                        <div className="flex items-start justify-between gap-3">
-                                            <div className="flex min-w-0 items-center gap-3">
-                                                <SmartImage
-                                                    src={member.photo_url}
-                                                    alt={`Foto ${member.name}`}
-                                                    className="size-11 shrink-0 rounded-2xl object-cover object-top"
-                                                />
-                                                <div className="min-w-0">
-                                                    <p className="truncate text-sm font-semibold text-slate-900">
-                                                        {member.name}
-                                                    </p>
-                                                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                                        <span className="max-w-44 truncate rounded-full bg-brand-soft px-2.5 py-0.5 text-[10px] font-semibold text-brand">
-                                                            {
-                                                                member.division_name
-                                                            }
-                                                        </span>
-                                                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                                                            {
-                                                                member.gender_label
-                                                            }
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div className="flex shrink-0 items-center gap-1">
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    onClick={() =>
-                                                        openEditModal(member)
-                                                    }
-                                                    aria-label={`Ubah ${member.name}`}
-                                                    className="rounded-full text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
-                                                >
-                                                    <Pencil
-                                                        className="size-4"
-                                                        aria-hidden="true"
-                                                    />
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    onClick={() =>
-                                                        openDeleteDialog(member)
-                                                    }
-                                                    aria-label={`Hapus ${member.name}`}
-                                                    className="rounded-full text-slate-600 hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-200"
-                                                >
-                                                    <Trash2
-                                                        className="size-4"
-                                                        aria-hidden="true"
-                                                    />
-                                                </Button>
+                            <MobileCardList
+                                items={members}
+                                getItemKey={(member) => member.id}
+                                itemTestId="member-mobile-card"
+                                renderHeader={(member) => (
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <SmartImage
+                                            src={member.photo_url}
+                                            alt={`Foto ${member.name}`}
+                                            className="size-11 shrink-0 rounded-2xl object-cover object-top"
+                                        />
+                                        <div className="min-w-0">
+                                            <p className="truncate text-sm font-semibold text-slate-900">
+                                                {member.name}
+                                            </p>
+                                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                                <span className="max-w-44 truncate rounded-full bg-brand-soft px-2.5 py-0.5 text-[10px] font-semibold text-brand">
+                                                    {member.division_name}
+                                                </span>
+                                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                                    {member.gender_label}
+                                                </span>
                                             </div>
                                         </div>
-                                        <p className="line-clamp-2 text-xs leading-relaxed text-slate-500">
-                                            {member.vision_mission}
-                                        </p>
-                                    </article>
-                                ))}
-                            </div>
+                                    </div>
+                                )}
+                                renderContent={(member) => (
+                                    <p className="line-clamp-2 text-xs leading-relaxed text-slate-500">
+                                        {member.vision_mission}
+                                    </p>
+                                )}
+                                renderActions={(member) => (
+                                    <>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() =>
+                                                openEditModal(member)
+                                            }
+                                            aria-label={`Ubah ${member.name}`}
+                                            className="rounded-full text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
+                                        >
+                                            <Pencil
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() =>
+                                                openDeleteDialog(member)
+                                            }
+                                            aria-label={`Hapus ${member.name}`}
+                                            className="rounded-full text-slate-600 hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-200"
+                                        >
+                                            <Trash2
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                    </>
+                                )}
+                            />
 
-                            <div className="hidden overflow-x-auto md:block">
-                                <table className="w-full border-collapse text-left">
-                                    <thead>
-                                        <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Anggota
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Divisi
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Kategori
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Visi &amp; Misi
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5 text-right"
-                                            >
-                                                Aksi
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-100 text-sm">
-                                        {members.map((member) => (
-                                            <tr
-                                                key={member.id}
-                                                data-test="member-table-row"
-                                                className="transition-colors hover:bg-slate-50/70"
-                                            >
-                                                <td className="px-6 py-4">
-                                                    <div className="flex items-center gap-3">
-                                                        <SmartImage
-                                                            src={
-                                                                member.photo_url
-                                                            }
-                                                            alt={`Foto ${member.name}`}
-                                                            className="size-10 shrink-0 rounded-xl object-cover object-top"
-                                                        />
-                                                        <span className="font-semibold text-slate-900">
-                                                            {member.name}
-                                                        </span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4">
-                                                    <Badge
-                                                        variant="outline"
-                                                        className="rounded-full border-blue-200 bg-brand-soft px-3 py-1 text-xs font-semibold text-brand"
-                                                    >
-                                                        {member.division_name}
-                                                    </Badge>
-                                                </td>
-                                                <td className="px-6 py-4 text-xs font-semibold text-slate-700">
-                                                    {member.gender_label}
-                                                </td>
-                                                <td className="max-w-xs truncate px-6 py-4 text-xs text-slate-500">
-                                                    {member.vision_mission}
-                                                </td>
-                                                <td className="px-6 py-4 text-right">
-                                                    <div className="inline-flex items-center gap-1.5">
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() =>
-                                                                openEditModal(
-                                                                    member,
-                                                                )
-                                                            }
-                                                            aria-label={`Ubah ${member.name}`}
-                                                            className="rounded-full text-xs font-semibold text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
-                                                        >
-                                                            <Pencil
-                                                                className="size-3.5"
-                                                                aria-hidden="true"
-                                                            />
-                                                            Ubah
-                                                        </Button>
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() =>
-                                                                openDeleteDialog(
-                                                                    member,
-                                                                )
-                                                            }
-                                                            aria-label={`Hapus ${member.name}`}
-                                                            className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:ring-red-200"
-                                                        >
-                                                            <Trash2
-                                                                className="size-3.5"
-                                                                aria-hidden="true"
-                                                            />
-                                                            Hapus
-                                                        </Button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                            <DataTable
+                                columns={columns}
+                                data={members}
+                                getRowKey={(member) => member.id}
+                                rowTestId="member-table-row"
+                                caption="Daftar Anggota Organisasi"
+                            />
 
-                            <AdminMembersPagination pagination={pagination} />
+                            <Pagination
+                                pagination={pagination}
+                                itemLabel="anggota"
+                                ariaLabel="Navigasi halaman daftar anggota"
+                            />
                         </div>
                     )}
                 </section>
@@ -977,6 +818,11 @@ export default function AdminMembersIndex({
             >
                 <DialogContent
                     showCloseButton={!form.processing}
+                    onEscapeKeyDown={(event) => {
+                        if (form.processing) {
+                            event.preventDefault();
+                        }
+                    }}
                     className="max-h-[90vh] overflow-y-auto rounded-3xl border-slate-200 bg-white p-6 sm:max-w-lg"
                 >
                     <DialogHeader>
@@ -1004,127 +850,85 @@ export default function AdminMembersIndex({
                     )}
 
                     <form onSubmit={handleFormSubmit} className="space-y-4">
-                        <div className="space-y-2">
-                            <Label className="text-xs font-semibold text-slate-700">
-                                Foto Profil (Opsional)
-                            </Label>
-                            <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:flex-row sm:items-center">
-                                <SmartImage
-                                    src={modalPreviewSrc}
-                                    alt="Preview foto anggota"
-                                    data-test="member-photo-preview"
-                                    className="size-16 shrink-0 rounded-2xl border border-slate-200 object-cover object-top"
-                                />
-                                <div className="min-w-0 flex-1 space-y-2">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <input
-                                            ref={fileInputRef}
-                                            id="member-photo-input"
-                                            name="photo_path"
-                                            type="file"
-                                            accept="image/jpeg,image/png,image/webp"
-                                            disabled={form.processing}
-                                            onChange={handleFileChange}
-                                            data-test="member-photo-input"
-                                            className="sr-only"
-                                        />
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={form.processing}
-                                            onClick={() =>
-                                                fileInputRef.current?.click()
-                                            }
-                                            data-test="upload-member-photo-button"
-                                            className="h-auto rounded-full border-blue-200 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand hover:bg-blue-100/80 hover:text-brand"
-                                        >
-                                            <Upload
-                                                className="size-3.5"
-                                                aria-hidden="true"
-                                            />
-                                            {editingMember !== null &&
-                                            editingMember.has_photo &&
-                                            !form.data.remove_photo
-                                                ? 'Ganti Foto'
-                                                : 'Unggah Foto'}
-                                        </Button>
+                        <FormErrorSummary
+                            errors={form.errors}
+                            fieldLabels={MEMBER_FIELD_LABELS}
+                        />
 
-                                        {form.data.photo_path !== null && (
+                        <ImageUploadField
+                            id="member-photo-input"
+                            name="photo_path"
+                            label="Foto Profil"
+                            requiredLabel="(Opsional)"
+                            value={form.data.photo_path}
+                            onChange={handleFileChange}
+                            currentImageUrl={
+                                editingMember !== null &&
+                                !form.data.remove_photo
+                                    ? editingMember.photo_url
+                                    : null
+                            }
+                            hasExistingImage={
+                                editingMember !== null &&
+                                editingMember.has_photo &&
+                                !form.data.remove_photo
+                            }
+                            processing={form.processing}
+                            error={form.errors.photo_path}
+                            statusText={photoStatusText}
+                            previewAlt="Preview foto anggota"
+                            previewClassName="size-16 shrink-0 rounded-2xl border border-slate-200 object-cover object-top"
+                            uploadButtonLabel="Unggah Foto"
+                            replaceButtonLabel="Ganti Foto"
+                            previewTestId="member-photo-preview"
+                            inputTestId="member-photo-input"
+                            uploadButtonTestId="upload-member-photo-button"
+                            clearButtonTestId="clear-selected-photo-button"
+                            statusTestId="member-photo-status"
+                            errorId="member-photo-error"
+                            extraActions={
+                                <>
+                                    {editingMember !== null &&
+                                        editingMember.has_photo &&
+                                        form.data.photo_path === null &&
+                                        !form.data.remove_photo && (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                disabled={form.processing}
+                                                onClick={handleStageRemovePhoto}
+                                                data-test="remove-member-photo-button"
+                                                className="h-auto rounded-full px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700"
+                                            >
+                                                <ImageOff
+                                                    className="size-3.5"
+                                                    aria-hidden="true"
+                                                />
+                                                Hapus Foto
+                                            </Button>
+                                        )}
+
+                                    {editingMember !== null &&
+                                        form.data.remove_photo &&
+                                        form.data.photo_path === null && (
                                             <Button
                                                 type="button"
                                                 variant="ghost"
                                                 size="sm"
                                                 disabled={form.processing}
                                                 onClick={
-                                                    handleClearSelectedFile
+                                                    handleCancelRemovePhoto
                                                 }
-                                                data-test="clear-selected-photo-button"
-                                                className="h-auto rounded-full px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/70"
+                                                data-test="undo-remove-member-photo-button"
+                                                className="h-auto rounded-full px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200/70"
                                             >
-                                                Batalkan Pilihan
+                                                Urungkan Hapus Foto
                                             </Button>
                                         )}
-
-                                        {editingMember !== null &&
-                                            editingMember.has_photo &&
-                                            form.data.photo_path === null &&
-                                            !form.data.remove_photo && (
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    disabled={form.processing}
-                                                    onClick={
-                                                        handleStageRemovePhoto
-                                                    }
-                                                    data-test="remove-member-photo-button"
-                                                    className="h-auto rounded-full px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700"
-                                                >
-                                                    <ImageOff
-                                                        className="size-3.5"
-                                                        aria-hidden="true"
-                                                    />
-                                                    Hapus Foto
-                                                </Button>
-                                            )}
-
-                                        {editingMember !== null &&
-                                            form.data.remove_photo &&
-                                            form.data.photo_path === null && (
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    disabled={form.processing}
-                                                    onClick={
-                                                        handleCancelRemovePhoto
-                                                    }
-                                                    data-test="undo-remove-member-photo-button"
-                                                    className="h-auto rounded-full px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200/70"
-                                                >
-                                                    Urungkan Hapus Foto
-                                                </Button>
-                                            )}
-                                    </div>
-
-                                    <p
-                                        data-test="member-photo-status"
-                                        className="text-[11px] leading-relaxed text-slate-600"
-                                    >
-                                        {photoStatusText}
-                                    </p>
-                                    <p className="text-[11px] text-slate-400">
-                                        Format JPG, PNG, atau WebP. Maksimal 5
-                                        MB.
-                                    </p>
-                                </div>
-                            </div>
-                            <InputError
-                                id="member-photo-error"
-                                message={form.errors.photo_path}
-                            />
-                        </div>
+                                </>
+                            }
+                        />
 
                         <div className="grid gap-1.5">
                             <Label
@@ -1145,14 +949,10 @@ export default function AdminMembersIndex({
                                     form.setData('name', event.target.value)
                                 }
                                 placeholder="Nama lengkap anggota"
-                                aria-invalid={
-                                    form.errors.name ? true : undefined
-                                }
-                                aria-describedby={
-                                    form.errors.name
-                                        ? 'member-name-error'
-                                        : undefined
-                                }
+                                {...getFieldErrorProps(
+                                    'member-name-error',
+                                    form.errors.name,
+                                )}
                                 className="h-11 rounded-2xl border-slate-200 bg-slate-50/70 px-4 text-sm focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                             />
                             <InputError
@@ -1179,11 +979,10 @@ export default function AdminMembersIndex({
                                     <SelectTrigger
                                         id="member-division"
                                         data-test="member-division-select"
-                                        aria-invalid={
-                                            form.errors.division_id
-                                                ? true
-                                                : undefined
-                                        }
+                                        {...getFieldErrorProps(
+                                            'member-division-error',
+                                            form.errors.division_id,
+                                        )}
                                         className="h-11 w-full rounded-2xl border-slate-200 bg-slate-50/70 px-4 text-sm focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                                     >
                                         <SelectValue placeholder="Pilih divisi" />
@@ -1225,11 +1024,10 @@ export default function AdminMembersIndex({
                                     <SelectTrigger
                                         id="member-gender"
                                         data-test="member-gender-select"
-                                        aria-invalid={
-                                            form.errors.gender
-                                                ? true
-                                                : undefined
-                                        }
+                                        {...getFieldErrorProps(
+                                            'member-gender-error',
+                                            form.errors.gender,
+                                        )}
                                         className="h-11 w-full rounded-2xl border-slate-200 bg-slate-50/70 px-4 text-sm focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                                     >
                                         <SelectValue placeholder="Pilih kategori" />
@@ -1274,16 +1072,10 @@ export default function AdminMembersIndex({
                                     )
                                 }
                                 placeholder="Tuliskan visi dan misi anggota..."
-                                aria-invalid={
-                                    form.errors.vision_mission
-                                        ? true
-                                        : undefined
-                                }
-                                aria-describedby={
-                                    form.errors.vision_mission
-                                        ? 'member-vision-mission-error'
-                                        : undefined
-                                }
+                                {...getFieldErrorProps(
+                                    'member-vision-mission-error',
+                                    form.errors.vision_mission,
+                                )}
                                 className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-slate-900 transition outline-none placeholder:text-slate-400 focus:border-brand focus:bg-white focus-visible:ring-3 focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
                             />
                             <InputError
@@ -1302,84 +1094,42 @@ export default function AdminMembersIndex({
                             >
                                 Batal
                             </Button>
-                            <Button
+                            <ProcessingButton
                                 type="submit"
-                                disabled={form.processing || !hasDivisions}
+                                processing={form.processing}
+                                disabled={!hasDivisions}
+                                processingLabel="Menyimpan..."
                                 data-test="save-member-button"
                                 className="h-auto rounded-full bg-brand px-6 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:ring-brand/40"
                             >
-                                {form.processing && (
-                                    <Spinner
-                                        className="size-3.5"
-                                        aria-hidden="true"
-                                    />
-                                )}
-                                {form.processing
-                                    ? 'Menyimpan...'
-                                    : editingMember !== null
-                                      ? 'Simpan Perubahan'
-                                      : 'Simpan Anggota'}
-                            </Button>
+                                {editingMember !== null
+                                    ? 'Simpan Perubahan'
+                                    : 'Simpan Anggota'}
+                            </ProcessingButton>
                         </DialogFooter>
                     </form>
                 </DialogContent>
             </Dialog>
 
-            <Dialog
+            <ConfirmDialog
                 open={deletingMember !== null}
                 onOpenChange={(open) => {
                     if (!open) {
                         closeDeleteDialog();
                     }
                 }}
-            >
-                <DialogContent
-                    showCloseButton={!deleteForm.processing}
-                    className="rounded-3xl border-slate-200 bg-white p-6 sm:max-w-md"
-                >
-                    <DialogHeader>
-                        <DialogTitle className="font-display text-lg font-bold text-slate-900">
-                            {deletingMember !== null
-                                ? `Hapus Anggota "${deletingMember.name}"?`
-                                : 'Hapus Anggota'}
-                        </DialogTitle>
-                        <DialogDescription className="text-xs leading-relaxed text-slate-600">
-                            Data profil anggota dan foto terkait akan dihapus
-                            secara permanen dan tidak dapat dikembalikan.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <DialogFooter className="pt-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            disabled={deleteForm.processing}
-                            onClick={closeDeleteDialog}
-                            className="h-auto rounded-full border-slate-200 px-5 py-2.5 text-xs font-semibold text-slate-700"
-                        >
-                            Batal
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            disabled={deleteForm.processing}
-                            onClick={handleDeleteConfirm}
-                            data-test="confirm-delete-member-button"
-                            className="h-auto rounded-full px-5 py-2.5 text-xs font-semibold"
-                        >
-                            {deleteForm.processing && (
-                                <Spinner
-                                    className="size-3.5"
-                                    aria-hidden="true"
-                                />
-                            )}
-                            {deleteForm.processing
-                                ? 'Menghapus...'
-                                : 'Hapus Anggota'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                title={
+                    deletingMember !== null
+                        ? `Hapus Anggota "${deletingMember.name}"?`
+                        : 'Hapus Anggota'
+                }
+                description="Data profil anggota dan foto terkait akan dihapus secara permanen dan tidak dapat dikembalikan."
+                confirmLabel="Hapus Anggota"
+                processingLabel="Menghapus..."
+                processing={deleteForm.processing}
+                onConfirm={handleDeleteConfirm}
+                confirmTestId="confirm-delete-member-button"
+            />
         </>
     );
 }
