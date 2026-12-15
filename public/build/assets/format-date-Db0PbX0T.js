@@ -1,0 +1,1 @@
+var e=new Intl.DateTimeFormat(`id-ID`,{day:`numeric`,month:`long`,year:`numeric`,timeZone:`UTC`});function t(t){if(!t)return`-`;let n=t.trim(),r=/^(\d{4})-(\d{2})-(\d{2})$/.exec(n),i=r?new Date(Date.UTC(Number(r[1]),Number(r[2])-1,Number(r[3]))):new Date(n);return Number.isNaN(i.getTime())?t:e.format(i)}export{t};
