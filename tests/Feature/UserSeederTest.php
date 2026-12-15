@@ -1,11 +1,16 @@
 <?php
 
+use App\Models\HomepageSlot;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\UserSeeder;
+use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Process\Process;
 
 beforeEach(function () {
@@ -367,6 +372,129 @@ test('empty string seed env value produces empty valid configuration', function 
     'empty string' => '',
     'whitespace only' => '   ',
     'empty json array' => '[]',
+]);
+
+test('db seed command provisions configured users and structural slots without printing passwords', function () {
+    Storage::fake('public');
+    config([
+        'seeding.users' => [
+            configuredSeedUser(),
+            configuredSeedUser([
+                'username' => 'osis.user',
+                'email' => 'user@example.com',
+                'password' => 'Another-Pass-456!',
+            ]),
+        ],
+        'seeding.demo' => false,
+    ]);
+
+    $this->artisan('db:seed', [
+        '--force' => true,
+        '--no-interaction' => true,
+    ])
+        ->expectsOutputToContain('Seeding database.')
+        ->doesntExpectOutputToContain('Strong-Pass-123!')
+        ->doesntExpectOutputToContain('Another-Pass-456!')
+        ->assertSuccessful();
+
+    $admin = User::query()->where('username', 'osis.admin')->sole();
+    $user = User::query()->where('username', 'osis.user')->sole();
+
+    expect(User::query()->count())->toBe(2)
+        ->and(Hash::check('Strong-Pass-123!', $admin->password))->toBeTrue()
+        ->and(Hash::check('Another-Pass-456!', $user->password))->toBeTrue()
+        ->and(HomepageSlot::query()->count())->toBe(2);
+});
+
+test('db seed command rerun is idempotent and does not reset existing passwords', function () {
+    config([
+        'seeding.users' => [configuredSeedUser()],
+        'seeding.demo' => false,
+    ]);
+
+    $this->artisan('db:seed', [
+        '--force' => true,
+        '--no-interaction' => true,
+    ])->assertSuccessful();
+
+    $existing = User::query()->where('username', 'osis.admin')->sole();
+    $originalPassword = $existing->password;
+    $originalId = $existing->id;
+
+    config([
+        'seeding.users' => [configuredSeedUser([
+            'name' => 'Replacement Name',
+            'email' => 'replacement@example.com',
+            'password' => 'Replacement-Pass-456!',
+        ])],
+    ]);
+
+    $this->artisan('db:seed', [
+        '--force' => true,
+        '--no-interaction' => true,
+    ])
+        ->doesntExpectOutputToContain('Replacement-Pass-456!')
+        ->assertSuccessful();
+
+    $existing->refresh();
+
+    expect(User::query()->count())->toBe(1)
+        ->and($existing->id)->toBe($originalId)
+        ->and($existing->name)->toBe('Admin OSIS')
+        ->and($existing->email)->toBe('admin@example.com')
+        ->and($existing->password)->toBe($originalPassword)
+        ->and(Hash::check('Strong-Pass-123!', $existing->password))->toBeTrue()
+        ->and(Hash::check('Replacement-Pass-456!', $existing->password))->toBeFalse();
+});
+
+test('db seed command fails safely for invalid configured users without partial writes or secret output', function (bool $invalid, array $users, string $secret) {
+    config([
+        'seeding.invalid' => $invalid,
+        'seeding.users' => $users,
+        'seeding.demo' => false,
+    ]);
+
+    $output = new BufferedOutput;
+
+    $exitCode = app(ConsoleKernel::class)->handle(
+        new ArrayInput([
+            'command' => 'db:seed',
+            '--force' => true,
+            '--no-interaction' => true,
+        ]),
+        $output,
+    );
+
+    $rendered = $output->fetch();
+
+    expect($exitCode)->toBe(1)
+        ->and($rendered)->not->toContain($secret);
+
+    if ($invalid) {
+        expect($rendered)->toContain('SEED_USERS must be a valid JSON array of user objects.');
+    }
+
+    expect(User::query()->count())->toBe(0)
+        ->and(HomepageSlot::query()->count())->toBe(0);
+})->with([
+    'malformed configuration' => [true, [], 'not-printed'],
+    'weak password' => [false, [configuredSeedUser(['password' => 'Wk!2345'])], 'Wk!2345'],
+    'duplicate usernames' => [false, [
+        configuredSeedUser(['username' => 'Admin.One']),
+        configuredSeedUser(['username' => 'admin.one', 'email' => 'second@example.com']),
+    ], 'Strong-Pass-123!'],
+    'duplicate emails' => [false, [
+        configuredSeedUser(['username' => 'admin.one']),
+        configuredSeedUser(['username' => 'admin.two', 'email' => 'ADMIN@example.com']),
+    ], 'Strong-Pass-123!'],
+    'partial valid list with weak password' => [false, [
+        configuredSeedUser(),
+        configuredSeedUser([
+            'username' => 'osis.user',
+            'email' => 'user@example.com',
+            'password' => 'Wk!2345',
+        ]),
+    ], 'Wk!2345'],
 ]);
 
 test('malformed top-level seed json is rejected without breaking configuration caching', function (string $rawValue) {

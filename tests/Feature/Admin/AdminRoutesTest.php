@@ -1,8 +1,17 @@
 <?php
 
+use App\Models\Division;
+use App\Models\FinanceTransaction;
+use App\Models\GalleryItem;
+use App\Models\HomepageMedia;
+use App\Models\Member;
+use App\Models\NewsArticle;
+use App\Models\Pillar;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 dataset('adminRoutes', [
@@ -15,6 +24,94 @@ dataset('adminRoutes', [
     'admin gallery' => ['GET', 'admin.gallery.index', 'admin/galeri', 'admin/gallery/index'],
     'admin finance' => ['GET', 'admin.finance.index', 'admin/dana-osis', 'admin/finance/index'],
 ]);
+
+dataset('adminAllRoutes', [
+    'dashboard' => ['GET', 'admin.dashboard', null],
+    'homepage media index' => ['GET', 'admin.homepage-media.index', null],
+    'homepage media store' => ['POST', 'admin.homepage-media.store', null],
+    'homepage media update put' => ['PUT', 'admin.homepage-media.update', 'homepageMedia'],
+    'homepage media update patch' => ['PATCH', 'admin.homepage-media.update', 'homepageMedia'],
+    'homepage media destroy' => ['DELETE', 'admin.homepage-media.destroy', 'homepageMedia'],
+    'homepage media activate' => ['POST', 'admin.homepage-media.activate', 'homepageMedia'],
+    'pillars index' => ['GET', 'admin.pillars.index', null],
+    'pillars store' => ['POST', 'admin.pillars.store', null],
+    'pillars update put' => ['PUT', 'admin.pillars.update', 'pillar'],
+    'pillars update patch' => ['PATCH', 'admin.pillars.update', 'pillar'],
+    'pillars destroy' => ['DELETE', 'admin.pillars.destroy', 'pillar'],
+    'divisions index' => ['GET', 'admin.divisions.index', null],
+    'divisions store' => ['POST', 'admin.divisions.store', null],
+    'divisions update put' => ['PUT', 'admin.divisions.update', 'division'],
+    'divisions update patch' => ['PATCH', 'admin.divisions.update', 'division'],
+    'divisions destroy' => ['DELETE', 'admin.divisions.destroy', 'division'],
+    'members index' => ['GET', 'admin.members.index', null],
+    'members store' => ['POST', 'admin.members.store', null],
+    'members update put' => ['PUT', 'admin.members.update', 'member'],
+    'members update patch' => ['PATCH', 'admin.members.update', 'member'],
+    'members destroy' => ['DELETE', 'admin.members.destroy', 'member'],
+    'news index' => ['GET', 'admin.news.index', null],
+    'news store' => ['POST', 'admin.news.store', null],
+    'news update put' => ['PUT', 'admin.news.update', 'newsArticle'],
+    'news update patch' => ['PATCH', 'admin.news.update', 'newsArticle'],
+    'news destroy' => ['DELETE', 'admin.news.destroy', 'newsArticle'],
+    'gallery index' => ['GET', 'admin.gallery.index', null],
+    'gallery store' => ['POST', 'admin.gallery.store', null],
+    'gallery update put' => ['PUT', 'admin.gallery.update', 'galleryItem'],
+    'gallery update patch' => ['PATCH', 'admin.gallery.update', 'galleryItem'],
+    'gallery destroy' => ['DELETE', 'admin.gallery.destroy', 'galleryItem'],
+    'finance index' => ['GET', 'admin.finance.index', null],
+    'finance store' => ['POST', 'admin.finance.store', null],
+    'finance update put' => ['PUT', 'admin.finance.update', 'financeTransaction'],
+    'finance update patch' => ['PATCH', 'admin.finance.update', 'financeTransaction'],
+    'finance destroy' => ['DELETE', 'admin.finance.destroy', 'financeTransaction'],
+]);
+
+function adminRouteBinding(string $parameter): Model
+{
+    return match ($parameter) {
+        'homepageMedia' => HomepageMedia::factory()->hero()->create(),
+        'pillar' => Pillar::factory()->create(),
+        'division' => Division::factory()->create(),
+        'member' => Member::factory()->create(),
+        'newsArticle' => NewsArticle::factory()->create(),
+        'galleryItem' => GalleryItem::factory()->create(),
+        'financeTransaction' => FinanceTransaction::factory()->create(),
+        default => throw new InvalidArgumentException("Unknown admin route parameter [{$parameter}]."),
+    };
+}
+
+/**
+ * Resolve route-model-binding parameters for an admin route entry.
+ *
+ * @return array<string, Model>
+ */
+function adminRouteParameters(?string $parameter): array
+{
+    return $parameter === null ? [] : [$parameter => adminRouteBinding($parameter)];
+}
+
+test('guests are redirected to login for every admin route in the inventory', function (string $method, string $routeName, ?string $parameter) {
+    $this->call($method, route($routeName, adminRouteParameters($parameter)))
+        ->assertRedirect(route('login'));
+})->with('adminAllRoutes');
+
+test('authenticated administrators reach every admin route without being redirected to login', function (string $method, string $routeName, ?string $parameter) {
+    Storage::fake('public');
+
+    $user = User::factory()->withoutEmail()->create();
+
+    $response = $this->actingAs($user)
+        ->call($method, route($routeName, adminRouteParameters($parameter)));
+
+    if ($method === 'GET') {
+        $response->assertOk();
+
+        return;
+    }
+
+    $response->assertRedirect();
+
+    expect($response->headers->get('Location'))->not->toBe(route('login'));
+})->with('adminAllRoutes');
 
 test('guests are redirected to login for every admin route', function (string $method, string $routeName, string $expectedUri) {
     $route = Route::getRoutes()->getByName($routeName);
