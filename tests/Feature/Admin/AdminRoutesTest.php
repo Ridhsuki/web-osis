@@ -13,6 +13,7 @@ dataset('adminRoutes', [
     'admin members' => ['GET', 'admin.members.index', 'admin/anggota', 'admin/members/index'],
     'admin news' => ['GET', 'admin.news.index', 'admin/berita', 'admin/news/index'],
     'admin gallery' => ['GET', 'admin.gallery.index', 'admin/galeri', 'admin/gallery/index'],
+    'admin finance' => ['GET', 'admin.finance.index', 'admin/dana-osis', 'admin/finance/index'],
 ]);
 
 test('guests are redirected to login for every admin route', function (string $method, string $routeName, string $expectedUri) {
@@ -78,6 +79,10 @@ test('every admin route has auth middleware, admin prefixing, and no verified mi
             'admin.gallery.store',
             'admin.gallery.update',
             'admin.gallery.destroy',
+            'admin.finance.index',
+            'admin.finance.store',
+            'admin.finance.update',
+            'admin.finance.destroy',
         ]);
 
     $expectedMethods = [
@@ -107,6 +112,10 @@ test('every admin route has auth middleware, admin prefixing, and no verified mi
         'admin.gallery.store' => ['POST'],
         'admin.gallery.update' => ['PUT', 'PATCH'],
         'admin.gallery.destroy' => ['DELETE'],
+        'admin.finance.index' => ['GET', 'HEAD'],
+        'admin.finance.store' => ['POST'],
+        'admin.finance.update' => ['PUT', 'PATCH'],
+        'admin.finance.destroy' => ['DELETE'],
     ];
 
     foreach ($adminRoutes as $route) {

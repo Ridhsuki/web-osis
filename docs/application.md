@@ -159,6 +159,10 @@ for the Dana OSIS admin feature (Issue #39).
     - `POST /admin/galeri` (`admin.gallery.store`) → `App\Http\Controllers\Admin\GalleryItemController@store`
     - `PUT|PATCH /admin/galeri/{galleryItem}` (`admin.gallery.update`) → `App\Http\Controllers\Admin\GalleryItemController@update`
     - `DELETE /admin/galeri/{galleryItem}` (`admin.gallery.destroy`) → `App\Http\Controllers\Admin\GalleryItemController@destroy`
+    - `GET /admin/dana-osis` (`admin.finance.index`) → `App\Http\Controllers\Admin\FinanceTransactionController@index`
+    - `POST /admin/dana-osis` (`admin.finance.store`) → `App\Http\Controllers\Admin\FinanceTransactionController@store`
+    - `PUT|PATCH /admin/dana-osis/{financeTransaction}` (`admin.finance.update`) → `App\Http\Controllers\Admin\FinanceTransactionController@update`
+    - `DELETE /admin/dana-osis/{financeTransaction}` (`admin.finance.destroy`) → `App\Http\Controllers\Admin\FinanceTransactionController@destroy`
 - **Authentication**: Admin access is protected by Laravel's server-side session
   authentication (`auth` middleware) via username login. Unauthenticated requests
   redirect to `/login`, and successful logins redirect to `/admin`.
@@ -181,7 +185,7 @@ for the Dana OSIS admin feature (Issue #39).
     5. `Anggota` (`/admin/anggota`, `admin.members.index`)
     6. `Berita` (`/admin/berita`, `admin.news.index`)
     7. `Galeri` (`/admin/galeri`, `admin.gallery.index`)
-    8. `Dana OSIS` (upcoming, `href: null`, non-interactive `Segera` badge)
+    8. `Dana OSIS` (`/admin/dana-osis`, `admin.finance.index`)
 - **Active navigation matching**: Centralized in `isAdminNavigationItemActive()` and
   `activeAdminNavigationItem()` inside `resources/js/lib/admin-navigation.ts`. `/admin`
   matches exactly so it never highlights on nested `/admin/*` pages; module routes
@@ -217,9 +221,8 @@ for the Dana OSIS admin feature (Issue #39).
       registered routes: `Tambah Divisi Baru` (`admin.divisions.index`), `Tambah Anggota Baru`
       (`admin.members.index`), `Publikasikan Berita` (`admin.news.index`), `Unggah Galeri`
       (`admin.gallery.index`), and `Ganti Foto Hero & Banner Beranda` (`admin.homepage-media.index`).
-    - Beranda Media, Pilar, Divisi, Anggota, Berita, and Galeri now resolve to live
-      CRUD pages.
-    - Full CRUD functionality for Dana OSIS remains scheduled for Issue #39.
+    - Beranda Media, Pilar, Divisi, Anggota, Berita, Galeri, and Dana OSIS all resolve
+      to live authenticated CRUD pages.
 
 ## Admin shell and dashboard
 
@@ -236,7 +239,7 @@ for the Dana OSIS admin feature (Issue #39).
     5. `Anggota` (`/admin/anggota`, `admin.members.index`)
     6. `Berita` (`/admin/berita`, `admin.news.index`)
     7. `Galeri` (`/admin/galeri`, `admin.gallery.index`)
-    8. `Dana OSIS` (upcoming, `href: null`, non-interactive `Segera` badge)
+    8. `Dana OSIS` (`/admin/dana-osis`, `admin.finance.index`)
 - **Active navigation matching**: Centralized in `isAdminNavigationItemActive()` and
   `activeAdminNavigationItem()` inside `resources/js/lib/admin-navigation.ts`. `/admin`
   matches exactly so it never highlights on nested `/admin/*` pages; module routes
@@ -599,6 +602,56 @@ Authenticated administrators manage the homepage media library and Hero/Banner s
       `ManagesImageFiles` removes unreferenced files after commit and
       `ResolveActiveHomepageMedia` returns `/images/image-placeholder.svg` for
       cleared slots on public Beranda (`HomeController`).
+
+## Admin Dana OSIS CRUD
+
+Authenticated administrators manage internal OSIS cash transactions under `/admin/dana-osis`:
+
+- **Routes & controller**: `GET /admin/dana-osis` (`admin.finance.index`),
+  `POST /admin/dana-osis` (`admin.finance.store`),
+  `PUT|PATCH /admin/dana-osis/{financeTransaction}` (`admin.finance.update`), and
+  `DELETE /admin/dana-osis/{financeTransaction}` (`admin.finance.destroy`) are served by
+  `App\Http\Controllers\Admin\FinanceTransactionController`, backed by
+  `App\Http\Requests\Admin\StoreFinanceTransactionRequest` and
+  `App\Http\Requests\Admin\UpdateFinanceTransactionRequest` (sharing validation via
+  `App\Concerns\FinanceTransactionValidationRules` and query filtering via
+  `App\Concerns\FiltersFinanceTransactions`).
+- **Transaction types and category rules**:
+    - `transaction_type` is required and validated against `App\Enums\TransactionType`
+      (`income` / `Pemasukan` and `expense` / `Pengeluaran`).
+    - `category` is required and validated via `App\Rules\FinanceCategory` against
+      `TransactionType::categories()` backed by `config/osis.php` (`osis.finance.categories`)
+      as the single source of truth. Cross-type and unknown categories are rejected, and
+      changing the transaction type in the UI clears incompatible categories and refreshes
+      options from the server-provided `categories` prop.
+- **Date, description, and integer amount policy**:
+    - `transaction_date`: `bail`, `required`, `date`, `after_or_equal:1000-01-01`,
+      `before_or_equal:9999-12-31`, persisted as `YYYY-MM-DD` without future-date caps.
+    - `description`: trimmed, `required`, `string`, max `5000` characters
+      (`FinanceTransaction::MAX_DESCRIPTION_LENGTH`).
+    - `amount`: whole Rupiah integer (`bail`, `required`, strict base-10 integer string or
+      integer check rejecting booleans, decimals, scientific notation, and formatted strings,
+      `min:1`, `max:FinanceTransaction::MAX_AMOUNT` = `PHP_INT_MAX`). Stored as unsigned
+      `BIGINT` in MySQL and signed 64-bit integer in SQLite.
+    - Amounts and summary totals are serialized to Inertia as decimal strings and formatted
+      on the frontend with `BigInt` via `resources/js/lib/format-rupiah.ts` (`formatRupiah`)
+      in Indonesian Rupiah with zero decimal fractions and no floating-point precision loss.
+- **SQL summary aggregation, filtering, search, and pagination**:
+    - `App\Actions\Finance\FinanceSummary::handle(?Builder $query = null)` accepts an
+      optional filtered query builder while preserving zero-argument backward compatibility.
+      Both the `15`-item paginated listing (ordered `transaction_date DESC, id DESC`) and
+      the SQL `SUM(CASE ...)` summary execute against the exact same filtered query, so
+      totals always cover the complete filtered result set rather than a single page.
+    - Query parameter `transaction_type` filters by `income` or `expense` (invalid values
+      normalize safely to `null`); `q` (trimmed, max `100` characters, escaped `LIKE`)
+      matches `description` and `category` case-insensitively. Active filters are
+      preserved across pagination links, out-of-range page redirects, and updates/deletions.
+    - Empty unfiltered or empty filtered results return zero totals; negative balances remain
+      signed and pass `is_negative: true` so the balance card renders in rose.
+- **Authentication and finance privacy**:
+    - All finance routes sit inside the authenticated `admin.*` middleware group (`web`,
+      `auth`), redirecting guests to `/login`. No public route, public controller, or
+      `HandleInertiaRequests` shared prop ever exposes `FinanceTransaction` rows or totals.
 
 ## Administrator account settings
 
