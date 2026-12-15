@@ -285,3 +285,30 @@ test('sixth failed login attempt within a minute is throttled without exposing u
     $this->assertAuthenticatedAs($user);
     $retryResponse->assertRedirect('/admin');
 });
+
+test('login throttling normalizes username casing and surrounding whitespace', function () {
+    $user = User::factory()->create([
+        'username' => 'osis.space',
+    ]);
+
+    for ($attempt = 1; $attempt <= 5; $attempt++) {
+        $this->from(route('login'))->post(route('login.store'), [
+            'username' => str_repeat(' ', $attempt).'OSIS.SPACE'.str_repeat(' ', 6 - $attempt),
+            'password' => 'wrong-password',
+        ])->assertRedirect(route('login'))
+            ->assertSessionHasErrors('username');
+    }
+
+    $throttledResponse = $this->from(route('login'))->post(route('login.store'), [
+        'username' => $user->username,
+        'password' => 'password',
+    ]);
+
+    $throttledResponse->assertRedirect(route('login'))
+        ->assertSessionHasErrors('username');
+    $this->assertGuest();
+
+    expect(session('errors')->first('username'))
+        ->toContain('Terlalu banyak percobaan masuk. Silakan coba lagi dalam')
+        ->not->toContain($user->username);
+});

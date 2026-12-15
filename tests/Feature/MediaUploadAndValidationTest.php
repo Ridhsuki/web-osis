@@ -98,6 +98,10 @@ it('rejects unsupported formats, svg files, spoofed extensions, oversized files,
         'fake.png',
         'not a real png image',
     ),
+    'php script disguised as jpg' => fn (): UploadedFile => UploadedFile::fake()->createWithContent(
+        'shell.php.jpg',
+        '<?php echo "executed"; ?>',
+    ),
     'gif animation' => fn (): UploadedFile => UploadedFile::fake()->image('animated.gif', 100, 100),
     'pdf document' => fn (): UploadedFile => UploadedFile::fake()->create('document.pdf', 50, 'application/pdf'),
     'oversized 5121 KB image' => fn (): UploadedFile => UploadedFile::fake()->image('too-big.jpg', 100, 100)->size(5121),
@@ -131,11 +135,14 @@ it('rejects invalid or oversized uploads directly in StoreImage', function () {
 
     $oversized = UploadedFile::fake()->image('huge.jpg', 100, 100)->size(5121);
     $spoofedSvg = UploadedFile::fake()->createWithContent('evil.jpg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    $phpPayload = UploadedFile::fake()->createWithContent('shell.php.jpg', '<?php echo "executed"; ?>');
     $gif = UploadedFile::fake()->image('anim.gif', 10, 10);
 
     expect(fn () => $storeImage->handle($oversized, MediaDirectory::Members))
         ->toThrow(InvalidArgumentException::class)
         ->and(fn () => $storeImage->handle($spoofedSvg, MediaDirectory::Members))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $storeImage->handle($phpPayload, MediaDirectory::Members))
         ->toThrow(InvalidArgumentException::class)
         ->and(fn () => $storeImage->handle($gif, MediaDirectory::Members))
         ->toThrow(InvalidArgumentException::class);
