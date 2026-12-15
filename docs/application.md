@@ -672,3 +672,87 @@ Authenticated administrators manage their own account under `/settings`:
   `username`, and nullable `email` under `auth.user`.
 - **Intentionally excluded**: Email verification, passkey management, appearance switching,
   and self-service account deletion remain disabled.
+
+## Shared Admin UX Components
+
+Shared Admin CMS components live in `resources/js/components/admin/` (re-exported via
+`resources/js/components/admin/index.ts`), paired with `resources/js/components/input-error.tsx`,
+`resources/js/hooks/use-object-url.ts`, and `resources/js/lib/admin-toast.ts`. Every
+existing Admin CRUD module (`divisions`, `members`, `news`, `gallery`, `pillars`,
+`homepage-media`, and `finance`) consumes these shared primitives.
+
+- **`ConfirmDialog` (`resources/js/components/admin/confirm-dialog.tsx`)**:
+  Controlled confirmation modal built on Radix `Dialog` primitives (`@/components/ui/dialog`).
+  Supports `open`, `onOpenChange`, `title`, `description`, optional `children` (for subject
+  details or warning/error alerts), `cancelLabel` (default `Batal`), `confirmLabel`,
+  `processingLabel`, `variant` (`destructive` | `default`), `processing`, `disabled`,
+  `onConfirm`, `confirmTestId`, `cancelTestId`, and `preventDismissWhileProcessing` (default
+  `true`). Prevents duplicate submission and blocks Escape, outside-click, and close-button
+  dismissal while `processing` is active.
+    ```tsx
+    <ConfirmDialog
+        open={deletingItem !== null}
+        onOpenChange={(open) => !open && closeDeleteDialog()}
+        title="Hapus Data?"
+        description="Data yang dihapus tidak dapat dikembalikan."
+        confirmLabel="Hapus"
+        processingLabel="Menghapus..."
+        processing={deleteForm.processing}
+        onConfirm={handleDeleteConfirm}
+    />
+    ```
+- **`ImageUploadField` (`resources/js/components/admin/image-upload-field.tsx`)**:
+  Controlled raster image upload field accepting `id`, `name`, `label`, `value` (`File | null`),
+  `onChange`, `currentImageUrl`, `previewUrlOverride`, `hasExistingImage`, `required`,
+  `requiredLabel`, `accept` (default `image/jpeg,image/png,image/webp`), `disabled`,
+  `processing`, `error`, `statusText`, `helperText`, `previewLayout` (`side` | `top`),
+  `showUploadControls`, and composition slots (`sourceSelector`, `extraActions`, `children`).
+  Delegates temporary preview URL creation and cleanup to `useObjectUrl()` / `syncObjectUrl()`
+  in `resources/js/hooks/use-object-url.ts`, revoking object URLs on replacement or unmount
+  without base64 conversion, `localStorage` usage, or raw path submission.
+- **`EmptyState` (`resources/js/components/admin/empty-state.tsx`)**:
+  Consistent empty-state panel supporting `icon` (Lucide icon or `ReactNode`), `tone`
+  (`brand` | `muted`), `title`, optional `description`, `action` slot, and `compact`. Used
+  separately for empty collections versus empty search/filtered results.
+- **`Pagination` (`resources/js/components/admin/pagination.tsx`)**:
+  Accessible `<nav>` pagination bar accepting Laravel `PaginationMeta` (`current_page`,
+  `last_page`, `total`, `from`, `to`, `links`), `itemLabel`, `ariaLabel`, `previousLabel`
+  (default `Sebelumnya`), `nextLabel` (default `Berikutnya`), `preserveQuery` (default `true`),
+  `preserveScroll` (default `true`), and `extraQuery`. Uses Inertia `<Link>` for active
+  targets, `aria-current="page"` for the current page, and `aria-disabled="true"` `<span>`
+  elements (never `href="#"`) for unavailable controls.
+- **`DataTable` vs. `MobileCardList`**:
+    - Use **`DataTable`** (`resources/js/components/admin/data-table.tsx`) for multi-column
+      desktop tabular views (`hidden overflow-x-auto md:block`) in `divisions`, `members`,
+      `news`, and `finance`. Accepts `columns` (`id`, `header`, `align`, `headerClassName`,
+      `cellClassName`, `cell`), `data`, `getRowKey`, optional `caption`, `emptyState`, and
+      `rowTestId`.
+    - Use **`MobileCardList`** (`resources/js/components/admin/mobile-card-list.tsx`) either
+      with `variant="list"` (`divide-y divide-slate-100 md:hidden`) as the mobile companion to
+      `DataTable` (`divisions`, `members`, `news`, `finance`), or with `variant="grid"` for
+      card-first modules (`gallery`, `pillars`, `homepage-media`). Supports `renderHeader`,
+      `renderContent`, and `renderActions` with `min-w-0` and `break-words` wrapping to prevent
+      horizontal overflow.
+- **`FormErrorSummary` and `InputError`**:
+    - **`FormErrorSummary`** (`resources/js/components/admin/form-error-summary.tsx`) renders a
+      deduplicated Indonesian `role="alert"` validation summary with `fieldLabels` mapping and
+      automatic focus (`tabIndex={-1}`, `autoFocus`) when errors first appear.
+    - **`InputError` and `getFieldErrorProps()`** (`resources/js/components/input-error.tsx`)
+      render `aria-live="polite"` field errors and bind `aria-invalid` plus `aria-describedby`
+      (preserving optional helper-text IDs alongside the error ID).
+- **Loading, processing, and error toast conventions**:
+    - **`ProcessingButton`** (`resources/js/components/admin/processing-button.tsx`) wraps
+      `Button` with `<Spinner>`, `disabled={disabled || processing}`, `aria-busy`, and
+      Indonesian `processingLabel` text.
+    - **`createAdminRequestErrorHandlers()`** (`resources/js/lib/admin-toast.ts`) standardizes
+      deduplicated Sonner error notifications (`onError`, `onHttpException`, `onNetworkError`)
+      alongside Inertia flash success toasts (`useFlashToast`).
+- **Accessibility checklist**:
+    - Dialogs trap keyboard focus, close on `Escape` when not processing, and restore focus to
+      their trigger via Radix `Dialog`.
+    - Every form control pairs a `<Label htmlFor>` with `getFieldErrorProps()` (`aria-invalid`
+      and `aria-describedby`), and failed submissions surface `FormErrorSummary`.
+    - Submit and delete triggers use `ProcessingButton` (`disabled`, `aria-busy`) to block
+      duplicate requests.
+    - Desktop `DataTable` views switch to `MobileCardList` (`md:hidden`) on small screens so
+      all data and actions remain reachable without horizontal page overflow.

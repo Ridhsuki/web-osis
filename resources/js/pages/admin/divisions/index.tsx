@@ -7,7 +7,16 @@ import {
     store,
     update,
 } from '@/actions/App/Http/Controllers/Admin/DivisionController';
-import InputError from '@/components/input-error';
+import {
+    ConfirmDialog,
+    DataTable,
+    EmptyState,
+    FormErrorSummary,
+    MobileCardList,
+    ProcessingButton,
+} from '@/components/admin';
+import type { DataTableColumn } from '@/components/admin';
+import InputError, { getFieldErrorProps } from '@/components/input-error';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,7 +30,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
+import { createAdminRequestErrorHandlers } from '@/lib/admin-toast';
 
 type AdminDivision = {
     id: number;
@@ -32,6 +41,11 @@ type AdminDivision = {
 
 type AdminDivisionsProps = {
     divisions: AdminDivision[];
+};
+
+const DIVISION_FIELD_LABELS: Record<string, string> = {
+    name: 'Nama Divisi',
+    sort_order: 'Urutan Tampilan',
 };
 
 export default function AdminDivisionsIndex({
@@ -88,6 +102,13 @@ export default function AdminDivisionsIndex({
     const handleFormSubmit = (event: FormEvent<HTMLFormElement>): void => {
         event.preventDefault();
 
+        const errorHandlers = createAdminRequestErrorHandlers({
+            validationMessage:
+                'Gagal menyimpan divisi. Periksa kembali isian formulir.',
+            serverErrorMessage:
+                'Terjadi kesalahan server saat menyimpan divisi.',
+        });
+
         if (editingDivision !== null) {
             form.put(update.url(editingDivision.id), {
                 preserveScroll: true,
@@ -95,6 +116,7 @@ export default function AdminDivisionsIndex({
                     setFormModalOpen(false);
                     setEditingDivision(null);
                 },
+                ...errorHandlers,
             });
 
             return;
@@ -106,6 +128,7 @@ export default function AdminDivisionsIndex({
                 setFormModalOpen(false);
                 setEditingDivision(null);
             },
+            ...errorHandlers,
         });
     };
 
@@ -134,8 +157,73 @@ export default function AdminDivisionsIndex({
                 setDeletingDivision(null);
                 deleteForm.clearErrors();
             },
+            ...createAdminRequestErrorHandlers({
+                serverErrorMessage:
+                    'Terjadi kesalahan server saat menghapus divisi.',
+            }),
         });
     };
+
+    const columns: DataTableColumn<AdminDivision>[] = [
+        {
+            id: 'sort_order',
+            header: 'Urutan',
+            cell: (division) => (
+                <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-xl bg-brand-soft px-2 font-display text-xs font-bold text-brand">
+                    {division.sort_order}
+                </span>
+            ),
+        },
+        {
+            id: 'name',
+            header: 'Nama Divisi',
+            cellClassName: 'font-semibold text-slate-900',
+            cell: (division) => division.name,
+        },
+        {
+            id: 'members_count',
+            header: 'Jumlah Anggota',
+            cell: (division) => (
+                <Badge
+                    variant="secondary"
+                    className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700"
+                >
+                    {division.members_count} Anggota
+                </Badge>
+            ),
+        },
+        {
+            id: 'actions',
+            header: 'Aksi',
+            align: 'right',
+            cell: (division) => (
+                <div className="inline-flex items-center gap-1.5">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEditModal(division)}
+                        aria-label={`Ubah ${division.name}`}
+                        className="rounded-full text-xs font-semibold text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
+                    >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                        Ubah
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openDeleteDialog(division)}
+                        aria-label={`Hapus ${division.name}`}
+                        className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:ring-red-200"
+                    >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                        Hapus
+                    </Button>
+                </div>
+            ),
+        },
+    ];
 
     return (
         <>
@@ -194,21 +282,12 @@ export default function AdminDivisionsIndex({
                     </div>
 
                     {divisions.length === 0 ? (
-                        <div
-                            className="px-6 py-12 text-center sm:py-16"
+                        <EmptyState
+                            icon={Layers}
                             data-test="divisions-empty-state"
-                        >
-                            <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                                <Layers className="size-6" aria-hidden="true" />
-                            </span>
-                            <h3 className="font-display text-base font-bold text-slate-900">
-                                Belum ada data divisi
-                            </h3>
-                            <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
-                                Tambahkan divisi pertama untuk mulai menyusun
-                                struktur organisasi dan penempatan anggota OSIS.
-                            </p>
-                            <div className="mt-5">
+                            title="Belum ada data divisi"
+                            description="Tambahkan divisi pertama untuk mulai menyusun struktur organisasi dan penempatan anggota OSIS."
+                            action={
                                 <Button
                                     type="button"
                                     onClick={openCreateModal}
@@ -220,173 +299,79 @@ export default function AdminDivisionsIndex({
                                     />
                                     Tambah Divisi Pertama
                                 </Button>
-                            </div>
-                        </div>
+                            }
+                        />
                     ) : (
                         <>
-                            <div className="divide-y divide-slate-100 md:hidden">
-                                {divisions.map((division) => (
-                                    <article
-                                        key={division.id}
-                                        data-test="division-mobile-card"
-                                        className="flex items-center justify-between gap-3 p-4"
-                                    >
-                                        <div className="flex min-w-0 items-center gap-3">
-                                            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft font-display text-xs font-bold text-brand">
-                                                #{division.sort_order}
-                                            </span>
-                                            <div className="min-w-0">
-                                                <p className="truncate text-sm font-semibold text-slate-900">
-                                                    {division.name}
-                                                </p>
-                                                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
-                                                    <Users
-                                                        className="size-3.5 shrink-0 text-slate-400"
-                                                        aria-hidden="true"
-                                                    />
-                                                    <span>
-                                                        {division.members_count}{' '}
-                                                        Anggota
-                                                    </span>
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex shrink-0 items-center gap-1">
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon"
-                                                onClick={() =>
-                                                    openEditModal(division)
-                                                }
-                                                aria-label={`Ubah ${division.name}`}
-                                                className="rounded-full text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
-                                            >
-                                                <Pencil
-                                                    className="size-4"
+                            <MobileCardList
+                                items={divisions}
+                                getItemKey={(division) => division.id}
+                                itemTestId="division-mobile-card"
+                                renderHeader={(division) => (
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft font-display text-xs font-bold text-brand">
+                                            #{division.sort_order}
+                                        </span>
+                                        <div className="min-w-0">
+                                            <p className="truncate text-sm font-semibold text-slate-900">
+                                                {division.name}
+                                            </p>
+                                            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+                                                <Users
+                                                    className="size-3.5 shrink-0 text-slate-400"
                                                     aria-hidden="true"
                                                 />
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon"
-                                                onClick={() =>
-                                                    openDeleteDialog(division)
-                                                }
-                                                aria-label={`Hapus ${division.name}`}
-                                                className="rounded-full text-slate-600 hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-200"
-                                            >
-                                                <Trash2
-                                                    className="size-4"
-                                                    aria-hidden="true"
-                                                />
-                                            </Button>
+                                                <span>
+                                                    {division.members_count}{' '}
+                                                    Anggota
+                                                </span>
+                                            </p>
                                         </div>
-                                    </article>
-                                ))}
-                            </div>
+                                    </div>
+                                )}
+                                renderActions={(division) => (
+                                    <>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() =>
+                                                openEditModal(division)
+                                            }
+                                            aria-label={`Ubah ${division.name}`}
+                                            className="rounded-full text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
+                                        >
+                                            <Pencil
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() =>
+                                                openDeleteDialog(division)
+                                            }
+                                            aria-label={`Hapus ${division.name}`}
+                                            className="rounded-full text-slate-600 hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-200"
+                                        >
+                                            <Trash2
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                    </>
+                                )}
+                            />
 
-                            <div className="hidden overflow-x-auto md:block">
-                                <table className="w-full border-collapse text-left">
-                                    <thead>
-                                        <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Urutan
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Nama Divisi
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Jumlah Anggota
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5 text-right"
-                                            >
-                                                Aksi
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-100 text-sm">
-                                        {divisions.map((division) => (
-                                            <tr
-                                                key={division.id}
-                                                data-test="division-table-row"
-                                                className="transition-colors hover:bg-slate-50/70"
-                                            >
-                                                <td className="px-6 py-4">
-                                                    <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-xl bg-brand-soft px-2 font-display text-xs font-bold text-brand">
-                                                        {division.sort_order}
-                                                    </span>
-                                                </td>
-                                                <td className="px-6 py-4 font-semibold text-slate-900">
-                                                    {division.name}
-                                                </td>
-                                                <td className="px-6 py-4">
-                                                    <Badge
-                                                        variant="secondary"
-                                                        className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700"
-                                                    >
-                                                        {division.members_count}{' '}
-                                                        Anggota
-                                                    </Badge>
-                                                </td>
-                                                <td className="px-6 py-4 text-right">
-                                                    <div className="inline-flex items-center gap-1.5">
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() =>
-                                                                openEditModal(
-                                                                    division,
-                                                                )
-                                                            }
-                                                            aria-label={`Ubah ${division.name}`}
-                                                            className="rounded-full text-xs font-semibold text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
-                                                        >
-                                                            <Pencil
-                                                                className="size-3.5"
-                                                                aria-hidden="true"
-                                                            />
-                                                            Ubah
-                                                        </Button>
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() =>
-                                                                openDeleteDialog(
-                                                                    division,
-                                                                )
-                                                            }
-                                                            aria-label={`Hapus ${division.name}`}
-                                                            className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:ring-red-200"
-                                                        >
-                                                            <Trash2
-                                                                className="size-3.5"
-                                                                aria-hidden="true"
-                                                            />
-                                                            Hapus
-                                                        </Button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                            <DataTable
+                                columns={columns}
+                                data={divisions}
+                                getRowKey={(division) => division.id}
+                                rowTestId="division-table-row"
+                                caption="Daftar Divisi Organisasi"
+                            />
                         </>
                     )}
                 </section>
@@ -402,6 +387,11 @@ export default function AdminDivisionsIndex({
             >
                 <DialogContent
                     showCloseButton={!form.processing}
+                    onEscapeKeyDown={(event) => {
+                        if (form.processing) {
+                            event.preventDefault();
+                        }
+                    }}
                     className="rounded-3xl border-slate-200 bg-white p-6 sm:max-w-md"
                 >
                     <DialogHeader>
@@ -418,6 +408,11 @@ export default function AdminDivisionsIndex({
                     </DialogHeader>
 
                     <form onSubmit={handleFormSubmit} className="space-y-4">
+                        <FormErrorSummary
+                            errors={form.errors}
+                            fieldLabels={DIVISION_FIELD_LABELS}
+                        />
+
                         <div className="grid gap-1.5">
                             <Label
                                 htmlFor="division-name"
@@ -437,14 +432,10 @@ export default function AdminDivisionsIndex({
                                     form.setData('name', event.target.value)
                                 }
                                 placeholder="Contoh: Divisi Keagamaan & Tahfidz"
-                                aria-invalid={
-                                    form.errors.name ? true : undefined
-                                }
-                                aria-describedby={
-                                    form.errors.name
-                                        ? 'division-name-error'
-                                        : undefined
-                                }
+                                {...getFieldErrorProps(
+                                    'division-name-error',
+                                    form.errors.name,
+                                )}
                                 className="h-11 rounded-2xl border-slate-200 bg-slate-50/70 px-4 text-sm focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                             />
                             <InputError
@@ -475,14 +466,11 @@ export default function AdminDivisionsIndex({
                                         event.target.value,
                                     )
                                 }
-                                aria-invalid={
-                                    form.errors.sort_order ? true : undefined
-                                }
-                                aria-describedby={
-                                    form.errors.sort_order
-                                        ? 'division-sort-order-error'
-                                        : 'division-sort-order-help'
-                                }
+                                {...getFieldErrorProps(
+                                    'division-sort-order-error',
+                                    form.errors.sort_order,
+                                    'division-sort-order-help',
+                                )}
                                 className="h-11 rounded-2xl border-slate-200 bg-slate-50/70 px-4 text-sm focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                             />
                             <p
@@ -508,115 +496,74 @@ export default function AdminDivisionsIndex({
                             >
                                 Batal
                             </Button>
-                            <Button
+                            <ProcessingButton
                                 type="submit"
-                                disabled={form.processing}
+                                processing={form.processing}
+                                processingLabel="Menyimpan..."
                                 data-test="save-division-button"
                                 className="h-auto rounded-full bg-brand px-6 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:ring-brand/40"
                             >
-                                {form.processing && (
-                                    <Spinner
-                                        className="size-3.5"
-                                        aria-hidden="true"
-                                    />
-                                )}
-                                {form.processing
-                                    ? 'Menyimpan...'
-                                    : editingDivision !== null
-                                      ? 'Simpan Perubahan'
-                                      : 'Simpan Divisi'}
-                            </Button>
+                                {editingDivision !== null
+                                    ? 'Simpan Perubahan'
+                                    : 'Simpan Divisi'}
+                            </ProcessingButton>
                         </DialogFooter>
                     </form>
                 </DialogContent>
             </Dialog>
 
-            <Dialog
+            <ConfirmDialog
                 open={deletingDivision !== null}
                 onOpenChange={(open) => {
                     if (!open) {
                         closeDeleteDialog();
                     }
                 }}
+                title={
+                    deletingDivision !== null
+                        ? `Hapus Divisi "${deletingDivision.name}"?`
+                        : 'Hapus Divisi'
+                }
+                description={
+                    deletingDivision !== null &&
+                    deletingDivision.members_count > 0
+                        ? `Divisi ini masih memiliki ${deletingDivision.members_count} anggota. Sistem melarang penghapusan divisi yang masih memiliki anggota agar data anggota tetap aman.`
+                        : 'Data divisi yang dihapus tidak dapat dikembalikan.'
+                }
+                confirmLabel="Hapus Divisi"
+                processingLabel="Menghapus..."
+                processing={deleteForm.processing}
+                onConfirm={handleDeleteConfirm}
+                confirmTestId="confirm-delete-division-button"
             >
-                <DialogContent
-                    showCloseButton={!deleteForm.processing}
-                    className="rounded-3xl border-slate-200 bg-white p-6 sm:max-w-md"
-                >
-                    <DialogHeader>
-                        <DialogTitle className="font-display text-lg font-bold text-slate-900">
-                            {deletingDivision !== null
-                                ? `Hapus Divisi "${deletingDivision.name}"?`
-                                : 'Hapus Divisi'}
-                        </DialogTitle>
-                        <DialogDescription className="text-xs leading-relaxed text-slate-600">
-                            {deletingDivision !== null &&
-                            deletingDivision.members_count > 0
-                                ? `Divisi ini masih memiliki ${deletingDivision.members_count} anggota. Sistem melarang penghapusan divisi yang masih memiliki anggota agar data anggota tetap aman.`
-                                : 'Data divisi yang dihapus tidak dapat dikembalikan.'}
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    {deletingDivision !== null &&
-                        deletingDivision.members_count > 0 &&
-                        !deleteForm.errors.division && (
-                            <Alert className="border-amber-200 bg-amber-50 text-amber-900 [&>svg]:text-amber-600">
-                                <AlertCircle aria-hidden="true" />
-                                <AlertTitle>
-                                    Divisi masih memiliki anggota
-                                </AlertTitle>
-                                <AlertDescription className="text-amber-800">
-                                    Pindahkan atau hapus seluruh anggota di
-                                    divisi ini terlebih dahulu sebelum menghapus
-                                    divisi.
-                                </AlertDescription>
-                            </Alert>
-                        )}
-
-                    {deleteForm.errors.division && (
-                        <Alert
-                            variant="destructive"
-                            data-test="blocked-delete-alert"
-                        >
+                {deletingDivision !== null &&
+                    deletingDivision.members_count > 0 &&
+                    !deleteForm.errors.division && (
+                        <Alert className="border-amber-200 bg-amber-50 text-amber-900 [&>svg]:text-amber-600">
                             <AlertCircle aria-hidden="true" />
-                            <AlertTitle>Penghapusan Ditolak</AlertTitle>
-                            <AlertDescription>
-                                {deleteForm.errors.division}
+                            <AlertTitle>
+                                Divisi masih memiliki anggota
+                            </AlertTitle>
+                            <AlertDescription className="text-amber-800">
+                                Pindahkan atau hapus seluruh anggota di divisi
+                                ini terlebih dahulu sebelum menghapus divisi.
                             </AlertDescription>
                         </Alert>
                     )}
 
-                    <DialogFooter className="pt-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            disabled={deleteForm.processing}
-                            onClick={closeDeleteDialog}
-                            className="h-auto rounded-full border-slate-200 px-5 py-2.5 text-xs font-semibold text-slate-700"
-                        >
-                            Batal
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            disabled={deleteForm.processing}
-                            onClick={handleDeleteConfirm}
-                            data-test="confirm-delete-division-button"
-                            className="h-auto rounded-full px-5 py-2.5 text-xs font-semibold"
-                        >
-                            {deleteForm.processing && (
-                                <Spinner
-                                    className="size-3.5"
-                                    aria-hidden="true"
-                                />
-                            )}
-                            {deleteForm.processing
-                                ? 'Menghapus...'
-                                : 'Hapus Divisi'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                {deleteForm.errors.division && (
+                    <Alert
+                        variant="destructive"
+                        data-test="blocked-delete-alert"
+                    >
+                        <AlertCircle aria-hidden="true" />
+                        <AlertTitle>Penghapusan Ditolak</AlertTitle>
+                        <AlertDescription>
+                            {deleteForm.errors.division}
+                        </AlertDescription>
+                    </Alert>
+                )}
+            </ConfirmDialog>
         </>
     );
 }

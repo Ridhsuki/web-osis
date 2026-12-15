@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
     Calendar,
@@ -7,18 +7,27 @@ import {
     Pencil,
     Plus,
     Trash2,
-    Upload,
 } from 'lucide-react';
-import type { ChangeEvent, FormEvent } from 'react';
-import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import type { FormEvent } from 'react';
+import { useState } from 'react';
 import {
     destroy,
     store,
     update,
 } from '@/actions/App/Http/Controllers/Admin/NewsArticleController';
-import InputError from '@/components/input-error';
-import SmartImage, { SMART_IMAGE_FALLBACK } from '@/components/smart-image';
+import {
+    ConfirmDialog,
+    DataTable,
+    EmptyState,
+    FormErrorSummary,
+    ImageUploadField,
+    MobileCardList,
+    Pagination,
+    ProcessingButton,
+} from '@/components/admin';
+import type { DataTableColumn, PaginationMeta } from '@/components/admin';
+import InputError, { getFieldErrorProps } from '@/components/input-error';
+import SmartImage from '@/components/smart-image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,7 +42,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
+import { createAdminRequestErrorHandlers } from '@/lib/admin-toast';
 import { formatIndonesianDate } from '@/lib/format-date';
 import { show as newsShow } from '@/routes/news';
 
@@ -49,25 +58,9 @@ type AdminNewsArticle = {
     public_url: string;
 };
 
-type PaginationLink = {
-    label: string;
-    url: string | null;
-    active: boolean;
-};
-
-type NewsPagination = {
-    current_page: number;
-    last_page: number;
-    per_page: number;
-    total: number;
-    from: number | null;
-    to: number | null;
-    links: PaginationLink[];
-};
-
 type AdminNewsProps = {
     articles: AdminNewsArticle[];
-    pagination: NewsPagination;
+    pagination: PaginationMeta;
     default_published_date: string;
 };
 
@@ -82,69 +75,13 @@ type NewsFormData = {
 const MAX_TITLE_LENGTH = 255;
 const MAX_CONTENT_LENGTH = 50000;
 
-function AdminNewsPagination({ pagination }: { pagination: NewsPagination }) {
-    if (pagination.last_page <= 1) {
-        return null;
-    }
-
-    return (
-        <nav
-            aria-label="Navigasi halaman daftar berita"
-            className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:px-6"
-        >
-            <p className="text-xs text-slate-500">
-                Menampilkan{' '}
-                <span className="font-semibold text-slate-800">
-                    {pagination.from ?? 0}&ndash;{pagination.to ?? 0}
-                </span>{' '}
-                dari{' '}
-                <span className="font-semibold text-slate-800">
-                    {pagination.total}
-                </span>{' '}
-                berita
-            </p>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-                {pagination.links.map((link, itemIndex) => {
-                    if (link.url === null) {
-                        return (
-                            <span
-                                key={`${link.label}-${itemIndex}`}
-                                aria-hidden="true"
-                                className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-300"
-                            >
-                                {link.label}
-                            </span>
-                        );
-                    }
-
-                    if (link.active) {
-                        return (
-                            <span
-                                key={`${link.label}-${itemIndex}`}
-                                aria-current="page"
-                                className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-2xs"
-                            >
-                                {link.label}
-                            </span>
-                        );
-                    }
-
-                    return (
-                        <Link
-                            key={`${link.label}-${itemIndex}`}
-                            href={link.url}
-                            preserveScroll
-                            className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40"
-                        >
-                            {link.label}
-                        </Link>
-                    );
-                })}
-            </div>
-        </nav>
-    );
-}
+const NEWS_FIELD_LABELS: Record<string, string> = {
+    title: 'Judul Berita',
+    published_date: 'Tanggal Publikasi',
+    image_path: 'Gambar Sampul',
+    regenerate_slug: 'Pembaruan Slug',
+    content: 'Isi Artikel Lengkap',
+};
 
 export default function AdminNewsIndex({
     articles,
@@ -156,9 +93,6 @@ export default function AdminNewsIndex({
         useState<AdminNewsArticle | null>(null);
     const [deletingArticle, setDeletingArticle] =
         useState<AdminNewsArticle | null>(null);
-    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-
-    const fileInputRef = useRef<HTMLInputElement | null>(null);
 
     const form = useForm<NewsFormData>({
         title: '',
@@ -170,29 +104,7 @@ export default function AdminNewsIndex({
 
     const deleteForm = useForm<Record<string, never>>({});
 
-    useEffect(() => {
-        if (form.data.image_path === null) {
-            setPreviewUrl(null);
-
-            return;
-        }
-
-        const objectUrl = URL.createObjectURL(form.data.image_path);
-        setPreviewUrl(objectUrl);
-
-        return () => {
-            URL.revokeObjectURL(objectUrl);
-        };
-    }, [form.data.image_path]);
-
-    const clearFileInput = (): void => {
-        if (fileInputRef.current !== null) {
-            fileInputRef.current.value = '';
-        }
-    };
-
     const openCreateModal = (): void => {
-        clearFileInput();
         setEditingArticle(null);
         form.setData({
             title: '',
@@ -206,7 +118,6 @@ export default function AdminNewsIndex({
     };
 
     const openEditModal = (article: AdminNewsArticle): void => {
-        clearFileInput();
         setEditingArticle(article);
         form.setData({
             title: article.title,
@@ -224,7 +135,6 @@ export default function AdminNewsIndex({
             return;
         }
 
-        clearFileInput();
         setFormModalOpen(false);
         setEditingArticle(null);
         form.setData('image_path', null);
@@ -232,21 +142,9 @@ export default function AdminNewsIndex({
         form.clearErrors();
     };
 
-    const handleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
-        const selectedFile = event.target.files?.[0] ?? null;
-
-        if (selectedFile === null) {
-            return;
-        }
-
+    const handleFileChange = (selectedFile: File | null): void => {
         form.clearErrors('image_path');
         form.setData('image_path', selectedFile);
-    };
-
-    const handleClearSelectedFile = (): void => {
-        clearFileInput();
-        form.clearErrors('image_path');
-        form.setData('image_path', null);
     };
 
     const handleFormSubmit = (event: FormEvent<HTMLFormElement>): void => {
@@ -265,7 +163,6 @@ export default function AdminNewsIndex({
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
-                clearFileInput();
                 setFormModalOpen(false);
                 setEditingArticle(null);
                 form.setData({
@@ -276,17 +173,12 @@ export default function AdminNewsIndex({
                     regenerate_slug: false,
                 });
             },
-            onError: () => {
-                toast.error(
+            ...createAdminRequestErrorHandlers({
+                validationMessage:
                     'Gagal menyimpan berita. Periksa kembali isian formulir.',
-                );
-            },
-            onHttpException: () => {
-                toast.error('Terjadi kesalahan server saat menyimpan berita.');
-            },
-            onNetworkError: () => {
-                toast.error('Koneksi terganggu. Silakan coba lagi.');
-            },
+                serverErrorMessage:
+                    'Terjadi kesalahan server saat menyimpan berita.',
+            }),
         });
     };
 
@@ -315,21 +207,12 @@ export default function AdminNewsIndex({
                 setDeletingArticle(null);
                 deleteForm.clearErrors();
             },
-            onHttpException: () => {
-                toast.error('Terjadi kesalahan server saat menghapus berita.');
-            },
-            onNetworkError: () => {
-                toast.error('Koneksi terganggu. Silakan coba lagi.');
-            },
+            ...createAdminRequestErrorHandlers({
+                serverErrorMessage:
+                    'Terjadi kesalahan server saat menghapus berita.',
+            }),
         });
     };
-
-    const modalPreviewSrc =
-        previewUrl !== null
-            ? previewUrl
-            : editingArticle !== null
-              ? editingArticle.image_url
-              : SMART_IMAGE_FALLBACK;
 
     let imageStatusText = 'Menggunakan placeholder bawaan (sampul opsional).';
     if (form.data.image_path !== null) {
@@ -337,6 +220,93 @@ export default function AdminNewsIndex({
     } else if (editingArticle !== null && editingArticle.has_image) {
         imageStatusText = 'Menggunakan gambar sampul tersimpan saat ini.';
     }
+
+    const columns: DataTableColumn<AdminNewsArticle>[] = [
+        {
+            id: 'title',
+            header: 'Gambar & Judul',
+            cell: (article) => (
+                <div className="flex max-w-sm items-center gap-3.5">
+                    <SmartImage
+                        src={article.image_url}
+                        alt={`Sampul ${article.title}`}
+                        className="h-12 w-16 shrink-0 rounded-xl object-cover"
+                    />
+                    <span className="line-clamp-2 font-semibold text-slate-900">
+                        {article.title}
+                    </span>
+                </div>
+            ),
+        },
+        {
+            id: 'published_date',
+            header: 'Tanggal Publikasi',
+            cellClassName:
+                'text-xs font-medium whitespace-nowrap text-slate-600',
+            cell: (article) => (
+                <time dateTime={article.published_date}>
+                    {formatIndonesianDate(article.published_date)}
+                </time>
+            ),
+        },
+        {
+            id: 'slug',
+            header: 'Slug Publik',
+            cellClassName: 'max-w-[220px]',
+            cell: (article) => (
+                <a
+                    href={newsShow.url(article.slug)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`Buka /berita/${article.slug}`}
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 transition hover:bg-brand-soft hover:text-brand"
+                >
+                    <span className="truncate">{article.slug}</span>
+                    <ExternalLink
+                        className="size-3 shrink-0"
+                        aria-hidden="true"
+                    />
+                </a>
+            ),
+        },
+        {
+            id: 'excerpt',
+            header: 'Ringkasan Isi',
+            cellClassName: 'max-w-xs truncate text-xs text-slate-500',
+            cell: (article) => article.excerpt,
+        },
+        {
+            id: 'actions',
+            header: 'Aksi',
+            align: 'right',
+            cell: (article) => (
+                <div className="inline-flex items-center gap-1.5">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEditModal(article)}
+                        aria-label={`Ubah ${article.title}`}
+                        className="rounded-full text-xs font-semibold text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
+                    >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                        Ubah
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openDeleteDialog(article)}
+                        aria-label={`Hapus ${article.title}`}
+                        className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:ring-red-200"
+                    >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                        Hapus
+                    </Button>
+                </div>
+            ),
+        },
+    ];
 
     return (
         <>
@@ -397,25 +367,12 @@ export default function AdminNewsIndex({
                     </div>
 
                     {articles.length === 0 ? (
-                        <div
-                            className="px-6 py-12 text-center sm:py-16"
+                        <EmptyState
+                            icon={Newspaper}
                             data-test="news-empty-state"
-                        >
-                            <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                                <Newspaper
-                                    className="size-6"
-                                    aria-hidden="true"
-                                />
-                            </span>
-                            <h3 className="font-display text-base font-bold text-slate-900">
-                                Belum ada berita yang dipublikasikan
-                            </h3>
-                            <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
-                                Tambahkan artikel berita pertama untuk
-                                menampilkan laporan kegiatan OSIS pada halaman
-                                publik.
-                            </p>
-                            <div className="mt-5">
+                            title="Belum ada berita yang dipublikasikan"
+                            description="Tambahkan artikel berita pertama untuk menampilkan laporan kegiatan OSIS pada halaman publik."
+                            action={
                                 <Button
                                     type="button"
                                     onClick={openCreateModal}
@@ -427,243 +384,114 @@ export default function AdminNewsIndex({
                                     />
                                     Tambah Berita Pertama
                                 </Button>
-                            </div>
-                        </div>
+                            }
+                        />
                     ) : (
                         <>
-                            <div className="divide-y divide-slate-100 md:hidden">
-                                {articles.map((article) => (
-                                    <article
-                                        key={article.id}
-                                        data-test="news-mobile-card"
-                                        className="space-y-3 p-4"
-                                    >
-                                        <div className="flex items-start justify-between gap-3">
-                                            <div className="flex min-w-0 items-start gap-3">
-                                                <SmartImage
-                                                    src={article.image_url}
-                                                    alt={`Sampul ${article.title}`}
-                                                    className="h-14 w-16 shrink-0 rounded-xl object-cover"
+                            <MobileCardList
+                                items={articles}
+                                getItemKey={(article) => article.id}
+                                itemTestId="news-mobile-card"
+                                itemClassName="space-y-3"
+                                renderHeader={(article) => (
+                                    <div className="flex min-w-0 items-start gap-3">
+                                        <SmartImage
+                                            src={article.image_url}
+                                            alt={`Sampul ${article.title}`}
+                                            className="h-14 w-16 shrink-0 rounded-xl object-cover"
+                                        />
+                                        <div className="min-w-0">
+                                            <p className="flex items-center gap-1.5 text-[11px] font-semibold text-brand">
+                                                <Calendar
+                                                    className="size-3 shrink-0"
+                                                    aria-hidden="true"
                                                 />
-                                                <div className="min-w-0">
-                                                    <p className="flex items-center gap-1.5 text-[11px] font-semibold text-brand">
-                                                        <Calendar
-                                                            className="size-3 shrink-0"
-                                                            aria-hidden="true"
-                                                        />
-                                                        <time
-                                                            dateTime={
-                                                                article.published_date
-                                                            }
-                                                        >
-                                                            {formatIndonesianDate(
-                                                                article.published_date,
-                                                            )}
-                                                        </time>
-                                                    </p>
-                                                    <p className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-900">
-                                                        {article.title}
-                                                    </p>
-                                                    <a
-                                                        href={newsShow.url(
-                                                            article.slug,
-                                                        )}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="mt-1 inline-flex max-w-full items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-brand"
-                                                    >
-                                                        <span className="truncate">
-                                                            /berita/
-                                                            {article.slug}
-                                                        </span>
-                                                        <ExternalLink
-                                                            className="size-3 shrink-0"
-                                                            aria-hidden="true"
-                                                        />
-                                                    </a>
-                                                </div>
-                                            </div>
-
-                                            <div className="flex shrink-0 items-center gap-1">
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    onClick={() =>
-                                                        openEditModal(article)
+                                                <time
+                                                    dateTime={
+                                                        article.published_date
                                                     }
-                                                    aria-label={`Ubah ${article.title}`}
-                                                    className="rounded-full text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
                                                 >
-                                                    <Pencil
-                                                        className="size-4"
-                                                        aria-hidden="true"
-                                                    />
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    onClick={() =>
-                                                        openDeleteDialog(
-                                                            article,
-                                                        )
-                                                    }
-                                                    aria-label={`Hapus ${article.title}`}
-                                                    className="rounded-full text-slate-600 hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-200"
-                                                >
-                                                    <Trash2
-                                                        className="size-4"
-                                                        aria-hidden="true"
-                                                    />
-                                                </Button>
-                                            </div>
+                                                    {formatIndonesianDate(
+                                                        article.published_date,
+                                                    )}
+                                                </time>
+                                            </p>
+                                            <p className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-900">
+                                                {article.title}
+                                            </p>
+                                            <a
+                                                href={newsShow.url(
+                                                    article.slug,
+                                                )}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="mt-1 inline-flex max-w-full items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-brand"
+                                            >
+                                                <span className="truncate">
+                                                    /berita/{article.slug}
+                                                </span>
+                                                <ExternalLink
+                                                    className="size-3 shrink-0"
+                                                    aria-hidden="true"
+                                                />
+                                            </a>
                                         </div>
+                                    </div>
+                                )}
+                                renderContent={(article) => (
+                                    <p className="line-clamp-2 text-xs leading-relaxed text-slate-500">
+                                        {article.excerpt}
+                                    </p>
+                                )}
+                                renderActions={(article) => (
+                                    <>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() =>
+                                                openEditModal(article)
+                                            }
+                                            aria-label={`Ubah ${article.title}`}
+                                            className="rounded-full text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
+                                        >
+                                            <Pencil
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() =>
+                                                openDeleteDialog(article)
+                                            }
+                                            aria-label={`Hapus ${article.title}`}
+                                            className="rounded-full text-slate-600 hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-200"
+                                        >
+                                            <Trash2
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                    </>
+                                )}
+                            />
 
-                                        <p className="line-clamp-2 text-xs leading-relaxed text-slate-500">
-                                            {article.excerpt}
-                                        </p>
-                                    </article>
-                                ))}
-                            </div>
+                            <DataTable
+                                columns={columns}
+                                data={articles}
+                                getRowKey={(article) => article.id}
+                                rowTestId="news-table-row"
+                                caption="Daftar Berita dan Artikel"
+                            />
 
-                            <div className="hidden overflow-x-auto md:block">
-                                <table className="w-full border-collapse text-left">
-                                    <thead>
-                                        <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Gambar &amp; Judul
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Tanggal Publikasi
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Slug Publik
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5"
-                                            >
-                                                Ringkasan Isi
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                className="px-6 py-3.5 text-right"
-                                            >
-                                                Aksi
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-100 text-sm">
-                                        {articles.map((article) => (
-                                            <tr
-                                                key={article.id}
-                                                data-test="news-table-row"
-                                                className="transition-colors hover:bg-slate-50/70"
-                                            >
-                                                <td className="px-6 py-4">
-                                                    <div className="flex max-w-sm items-center gap-3.5">
-                                                        <SmartImage
-                                                            src={
-                                                                article.image_url
-                                                            }
-                                                            alt={`Sampul ${article.title}`}
-                                                            className="h-12 w-16 shrink-0 rounded-xl object-cover"
-                                                        />
-                                                        <span className="line-clamp-2 font-semibold text-slate-900">
-                                                            {article.title}
-                                                        </span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 text-xs font-medium whitespace-nowrap text-slate-600">
-                                                    <time
-                                                        dateTime={
-                                                            article.published_date
-                                                        }
-                                                    >
-                                                        {formatIndonesianDate(
-                                                            article.published_date,
-                                                        )}
-                                                    </time>
-                                                </td>
-                                                <td className="max-w-[220px] px-6 py-4">
-                                                    <a
-                                                        href={newsShow.url(
-                                                            article.slug,
-                                                        )}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        title={`Buka /berita/${article.slug}`}
-                                                        className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 transition hover:bg-brand-soft hover:text-brand"
-                                                    >
-                                                        <span className="truncate">
-                                                            {article.slug}
-                                                        </span>
-                                                        <ExternalLink
-                                                            className="size-3 shrink-0"
-                                                            aria-hidden="true"
-                                                        />
-                                                    </a>
-                                                </td>
-                                                <td className="max-w-xs truncate px-6 py-4 text-xs text-slate-500">
-                                                    {article.excerpt}
-                                                </td>
-                                                <td className="px-6 py-4 text-right">
-                                                    <div className="inline-flex items-center gap-1.5">
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() =>
-                                                                openEditModal(
-                                                                    article,
-                                                                )
-                                                            }
-                                                            aria-label={`Ubah ${article.title}`}
-                                                            className="rounded-full text-xs font-semibold text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
-                                                        >
-                                                            <Pencil
-                                                                className="size-3.5"
-                                                                aria-hidden="true"
-                                                            />
-                                                            Ubah
-                                                        </Button>
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() =>
-                                                                openDeleteDialog(
-                                                                    article,
-                                                                )
-                                                            }
-                                                            aria-label={`Hapus ${article.title}`}
-                                                            className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:ring-red-200"
-                                                        >
-                                                            <Trash2
-                                                                className="size-3.5"
-                                                                aria-hidden="true"
-                                                            />
-                                                            Hapus
-                                                        </Button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            <AdminNewsPagination pagination={pagination} />
+                            <Pagination
+                                pagination={pagination}
+                                itemLabel="berita"
+                                ariaLabel="Navigasi halaman daftar berita"
+                            />
                         </>
                     )}
                 </section>
@@ -679,6 +507,11 @@ export default function AdminNewsIndex({
             >
                 <DialogContent
                     showCloseButton={!form.processing}
+                    onEscapeKeyDown={(event) => {
+                        if (form.processing) {
+                            event.preventDefault();
+                        }
+                    }}
                     className="max-h-[90vh] overflow-y-auto rounded-3xl border-slate-200 bg-white p-6 sm:max-w-xl"
                 >
                     <DialogHeader>
@@ -695,6 +528,11 @@ export default function AdminNewsIndex({
                     </DialogHeader>
 
                     <form onSubmit={handleFormSubmit} className="space-y-4">
+                        <FormErrorSummary
+                            errors={form.errors}
+                            fieldLabels={NEWS_FIELD_LABELS}
+                        />
+
                         <div className="grid gap-1.5">
                             <Label
                                 htmlFor="news-title"
@@ -714,14 +552,10 @@ export default function AdminNewsIndex({
                                     form.setData('title', event.target.value)
                                 }
                                 placeholder="Masukkan judul artikel berita..."
-                                aria-invalid={
-                                    form.errors.title ? true : undefined
-                                }
-                                aria-describedby={
-                                    form.errors.title
-                                        ? 'news-title-error'
-                                        : undefined
-                                }
+                                {...getFieldErrorProps(
+                                    'news-title-error',
+                                    form.errors.title,
+                                )}
                                 className="h-11 rounded-2xl border-slate-200 bg-slate-50/70 px-4 text-sm focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                             />
                             <InputError
@@ -750,16 +584,10 @@ export default function AdminNewsIndex({
                                         event.target.value,
                                     )
                                 }
-                                aria-invalid={
-                                    form.errors.published_date
-                                        ? true
-                                        : undefined
-                                }
-                                aria-describedby={
-                                    form.errors.published_date
-                                        ? 'news-published-date-error'
-                                        : undefined
-                                }
+                                {...getFieldErrorProps(
+                                    'news-published-date-error',
+                                    form.errors.published_date,
+                                )}
                                 className="h-11 rounded-2xl border-slate-200 bg-slate-50/70 px-4 text-sm focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                             />
                             <InputError
@@ -768,85 +596,31 @@ export default function AdminNewsIndex({
                             />
                         </div>
 
-                        <div className="space-y-2">
-                            <Label className="text-xs font-semibold text-slate-700">
-                                Gambar Sampul (Opsional)
-                            </Label>
-                            <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:flex-row sm:items-center">
-                                <SmartImage
-                                    src={modalPreviewSrc}
-                                    alt="Preview gambar sampul berita"
-                                    data-test="news-image-preview"
-                                    className="h-20 w-28 shrink-0 rounded-2xl border border-slate-200 object-cover"
-                                />
-                                <div className="min-w-0 flex-1 space-y-2">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <input
-                                            ref={fileInputRef}
-                                            id="news-image-input"
-                                            name="image_path"
-                                            type="file"
-                                            accept="image/jpeg,image/png,image/webp"
-                                            disabled={form.processing}
-                                            onChange={handleFileChange}
-                                            data-test="news-image-input"
-                                            className="sr-only"
-                                        />
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={form.processing}
-                                            onClick={() =>
-                                                fileInputRef.current?.click()
-                                            }
-                                            data-test="upload-news-image-button"
-                                            className="h-auto rounded-full border-blue-200 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand hover:bg-blue-100/80 hover:text-brand"
-                                        >
-                                            <Upload
-                                                className="size-3.5"
-                                                aria-hidden="true"
-                                            />
-                                            {editingArticle !== null &&
-                                            editingArticle.has_image
-                                                ? 'Ganti Gambar'
-                                                : 'Unggah Gambar'}
-                                        </Button>
-
-                                        {form.data.image_path !== null && (
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                disabled={form.processing}
-                                                onClick={
-                                                    handleClearSelectedFile
-                                                }
-                                                data-test="clear-selected-news-image-button"
-                                                className="h-auto rounded-full px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/70"
-                                            >
-                                                Batalkan Pilihan
-                                            </Button>
-                                        )}
-                                    </div>
-
-                                    <p
-                                        data-test="news-image-status"
-                                        className="text-[11px] leading-relaxed text-slate-600"
-                                    >
-                                        {imageStatusText}
-                                    </p>
-                                    <p className="text-[11px] text-slate-400">
-                                        Format JPG, PNG, atau WebP. Maksimal 5
-                                        MB.
-                                    </p>
-                                </div>
-                            </div>
-                            <InputError
-                                id="news-image-error"
-                                message={form.errors.image_path}
-                            />
-                        </div>
+                        <ImageUploadField
+                            id="news-image-input"
+                            name="image_path"
+                            label="Gambar Sampul"
+                            requiredLabel="(Opsional)"
+                            value={form.data.image_path}
+                            onChange={handleFileChange}
+                            currentImageUrl={editingArticle?.image_url ?? null}
+                            hasExistingImage={
+                                editingArticle !== null &&
+                                editingArticle.has_image
+                            }
+                            processing={form.processing}
+                            error={form.errors.image_path}
+                            statusText={imageStatusText}
+                            previewAlt="Preview gambar sampul berita"
+                            uploadButtonLabel="Unggah Gambar"
+                            replaceButtonLabel="Ganti Gambar"
+                            previewTestId="news-image-preview"
+                            inputTestId="news-image-input"
+                            uploadButtonTestId="upload-news-image-button"
+                            clearButtonTestId="clear-selected-news-image-button"
+                            statusTestId="news-image-status"
+                            errorId="news-image-error"
+                        />
 
                         {editingArticle !== null && (
                             <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
@@ -869,6 +643,10 @@ export default function AdminNewsIndex({
                                         checked={form.data.regenerate_slug}
                                         disabled={form.processing}
                                         data-test="news-regenerate-slug-checkbox"
+                                        {...getFieldErrorProps(
+                                            'news-regenerate-slug-error',
+                                            form.errors.regenerate_slug,
+                                        )}
                                         onCheckedChange={(checked) =>
                                             form.setData(
                                                 'regenerate_slug',
@@ -940,14 +718,10 @@ export default function AdminNewsIndex({
                                     form.setData('content', event.target.value)
                                 }
                                 placeholder="Tuliskan isi berita lengkap..."
-                                aria-invalid={
-                                    form.errors.content ? true : undefined
-                                }
-                                aria-describedby={
-                                    form.errors.content
-                                        ? 'news-content-error'
-                                        : undefined
-                                }
+                                {...getFieldErrorProps(
+                                    'news-content-error',
+                                    form.errors.content,
+                                )}
                                 className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-slate-900 transition outline-none placeholder:text-slate-400 focus:border-brand focus:bg-white focus-visible:ring-3 focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
                             />
                             <InputError
@@ -966,85 +740,45 @@ export default function AdminNewsIndex({
                             >
                                 Batal
                             </Button>
-                            <Button
+                            <ProcessingButton
                                 type="submit"
-                                disabled={form.processing}
+                                processing={form.processing}
+                                processingLabel="Menyimpan..."
                                 data-test="save-news-button"
                                 className="h-auto rounded-full bg-brand px-6 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:ring-brand/40"
                             >
-                                {form.processing && (
-                                    <Spinner
-                                        className="size-3.5"
-                                        aria-hidden="true"
-                                    />
-                                )}
-                                {form.processing
-                                    ? 'Menyimpan...'
-                                    : editingArticle !== null
-                                      ? 'Simpan Perubahan'
-                                      : 'Simpan Berita'}
-                            </Button>
+                                {editingArticle !== null
+                                    ? 'Simpan Perubahan'
+                                    : 'Simpan Berita'}
+                            </ProcessingButton>
                         </DialogFooter>
                     </form>
                 </DialogContent>
             </Dialog>
 
-            <Dialog
+            <ConfirmDialog
                 open={deletingArticle !== null}
                 onOpenChange={(open) => {
                     if (!open) {
                         closeDeleteDialog();
                     }
                 }}
-            >
-                <DialogContent
-                    showCloseButton={!deleteForm.processing}
-                    className="rounded-3xl border-slate-200 bg-white p-6 sm:max-w-md"
-                >
-                    <DialogHeader>
-                        <DialogTitle className="font-display text-lg font-bold text-slate-900">
-                            {deletingArticle !== null
-                                ? `Hapus Berita "${deletingArticle.title}"?`
-                                : 'Hapus Berita'}
-                        </DialogTitle>
-                        <DialogDescription className="text-xs leading-relaxed text-slate-600">
-                            {deletingArticle !== null
-                                ? `Artikel berita tanggal ${formatIndonesianDate(deletingArticle.published_date)} (${deletingArticle.public_url}) beserta gambar sampulnya akan dihapus secara permanen.`
-                                : 'Artikel berita beserta gambar sampulnya akan dihapus secara permanen.'}
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <DialogFooter className="pt-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            disabled={deleteForm.processing}
-                            onClick={closeDeleteDialog}
-                            className="h-auto rounded-full border-slate-200 px-5 py-2.5 text-xs font-semibold text-slate-700"
-                        >
-                            Batal
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            disabled={deleteForm.processing}
-                            onClick={handleDeleteConfirm}
-                            data-test="confirm-delete-news-button"
-                            className="h-auto rounded-full px-5 py-2.5 text-xs font-semibold"
-                        >
-                            {deleteForm.processing && (
-                                <Spinner
-                                    className="size-3.5"
-                                    aria-hidden="true"
-                                />
-                            )}
-                            {deleteForm.processing
-                                ? 'Menghapus...'
-                                : 'Hapus Berita'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                title={
+                    deletingArticle !== null
+                        ? `Hapus Berita "${deletingArticle.title}"?`
+                        : 'Hapus Berita'
+                }
+                description={
+                    deletingArticle !== null
+                        ? `Artikel berita tanggal ${formatIndonesianDate(deletingArticle.published_date)} (${deletingArticle.public_url}) beserta gambar sampulnya akan dihapus secara permanen.`
+                        : 'Artikel berita beserta gambar sampulnya akan dihapus secara permanen.'
+                }
+                confirmLabel="Hapus Berita"
+                processingLabel="Menghapus..."
+                processing={deleteForm.processing}
+                onConfirm={handleDeleteConfirm}
+                confirmTestId="confirm-delete-news-button"
+            />
         </>
     );
 }

@@ -1,15 +1,24 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import { ImageIcon, Pencil, Plus, Trash2, Upload } from 'lucide-react';
-import type { ChangeEvent, FormEvent } from 'react';
-import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { Head, useForm } from '@inertiajs/react';
+import { ImageIcon, Pencil, Plus, Trash2 } from 'lucide-react';
+import type { FormEvent } from 'react';
+import { useState } from 'react';
 import {
     destroy,
     store,
     update,
 } from '@/actions/App/Http/Controllers/Admin/GalleryItemController';
-import InputError from '@/components/input-error';
-import SmartImage, { SMART_IMAGE_FALLBACK } from '@/components/smart-image';
+import {
+    ConfirmDialog,
+    EmptyState,
+    FormErrorSummary,
+    ImageUploadField,
+    MobileCardList,
+    Pagination,
+    ProcessingButton,
+} from '@/components/admin';
+import type { PaginationMeta } from '@/components/admin';
+import InputError, { getFieldErrorProps } from '@/components/input-error';
+import SmartImage from '@/components/smart-image';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,7 +31,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
+import { createAdminRequestErrorHandlers } from '@/lib/admin-toast';
 
 type AdminGalleryItem = {
     id: number;
@@ -31,25 +40,9 @@ type AdminGalleryItem = {
     image_url: string;
 };
 
-type PaginationLink = {
-    label: string;
-    url: string | null;
-    active: boolean;
-};
-
-type GalleryPagination = {
-    current_page: number;
-    last_page: number;
-    per_page: number;
-    total: number;
-    from: number | null;
-    to: number | null;
-    links: PaginationLink[];
-};
-
 type AdminGalleryProps = {
     items: AdminGalleryItem[];
-    pagination: GalleryPagination;
+    pagination: PaginationMeta;
 };
 
 type GalleryFormData = {
@@ -61,73 +54,11 @@ type GalleryFormData = {
 const MAX_TITLE_LENGTH = 255;
 const MAX_DESCRIPTION_LENGTH = 5000;
 
-function AdminGalleryPagination({
-    pagination,
-}: {
-    pagination: GalleryPagination;
-}) {
-    if (pagination.last_page <= 1) {
-        return null;
-    }
-
-    return (
-        <nav
-            aria-label="Navigasi halaman galeri"
-            className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:px-6"
-        >
-            <p className="text-xs text-slate-500">
-                Menampilkan{' '}
-                <span className="font-semibold text-slate-800">
-                    {pagination.from ?? 0}&ndash;{pagination.to ?? 0}
-                </span>{' '}
-                dari{' '}
-                <span className="font-semibold text-slate-800">
-                    {pagination.total}
-                </span>{' '}
-                foto
-            </p>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-                {pagination.links.map((link, itemIndex) => {
-                    if (link.url === null) {
-                        return (
-                            <span
-                                key={`${link.label}-${itemIndex}`}
-                                aria-hidden="true"
-                                className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-300"
-                            >
-                                {link.label}
-                            </span>
-                        );
-                    }
-
-                    if (link.active) {
-                        return (
-                            <span
-                                key={`${link.label}-${itemIndex}`}
-                                aria-current="page"
-                                className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-2xs"
-                            >
-                                {link.label}
-                            </span>
-                        );
-                    }
-
-                    return (
-                        <Link
-                            key={`${link.label}-${itemIndex}`}
-                            href={link.url}
-                            preserveScroll
-                            className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40"
-                        >
-                            {link.label}
-                        </Link>
-                    );
-                })}
-            </div>
-        </nav>
-    );
-}
+const GALLERY_FIELD_LABELS: Record<string, string> = {
+    title: 'Judul Foto',
+    description: 'Keterangan Foto',
+    image_path: 'Foto Galeri',
+};
 
 export default function AdminGalleryIndex({
     items,
@@ -140,9 +71,6 @@ export default function AdminGalleryIndex({
     const [deletingItem, setDeletingItem] = useState<AdminGalleryItem | null>(
         null,
     );
-    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-
-    const fileInputRef = useRef<HTMLInputElement | null>(null);
 
     const form = useForm<GalleryFormData>({
         title: '',
@@ -152,29 +80,7 @@ export default function AdminGalleryIndex({
 
     const deleteForm = useForm<Record<string, never>>({});
 
-    useEffect(() => {
-        if (form.data.image_path === null) {
-            setPreviewUrl(null);
-
-            return;
-        }
-
-        const objectUrl = URL.createObjectURL(form.data.image_path);
-        setPreviewUrl(objectUrl);
-
-        return () => {
-            URL.revokeObjectURL(objectUrl);
-        };
-    }, [form.data.image_path]);
-
-    const clearFileInput = (): void => {
-        if (fileInputRef.current !== null) {
-            fileInputRef.current.value = '';
-        }
-    };
-
     const openCreateModal = (): void => {
-        clearFileInput();
         setEditingItem(null);
         form.setData({ title: '', description: '', image_path: null });
         form.clearErrors();
@@ -182,7 +88,6 @@ export default function AdminGalleryIndex({
     };
 
     const openEditModal = (item: AdminGalleryItem): void => {
-        clearFileInput();
         setEditingItem(item);
         form.setData({
             title: item.title,
@@ -198,28 +103,15 @@ export default function AdminGalleryIndex({
             return;
         }
 
-        clearFileInput();
         setFormModalOpen(false);
         setEditingItem(null);
         form.setData('image_path', null);
         form.clearErrors();
     };
 
-    const handleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
-        const selectedFile = event.target.files?.[0] ?? null;
-
-        if (selectedFile === null) {
-            return;
-        }
-
+    const handleFileChange = (selectedFile: File | null): void => {
         form.clearErrors('image_path');
         form.setData('image_path', selectedFile);
-    };
-
-    const handleClearSelectedFile = (): void => {
-        clearFileInput();
-        form.clearErrors('image_path');
-        form.setData('image_path', null);
     };
 
     const handleFormSubmit = (event: FormEvent<HTMLFormElement>): void => {
@@ -236,7 +128,6 @@ export default function AdminGalleryIndex({
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
-                clearFileInput();
                 setFormModalOpen(false);
                 setEditingItem(null);
                 form.setData({
@@ -245,19 +136,12 @@ export default function AdminGalleryIndex({
                     image_path: null,
                 });
             },
-            onError: () => {
-                toast.error(
+            ...createAdminRequestErrorHandlers({
+                validationMessage:
                     'Gagal menyimpan foto galeri. Periksa kembali isian formulir.',
-                );
-            },
-            onHttpException: () => {
-                toast.error(
+                serverErrorMessage:
                     'Terjadi kesalahan server saat menyimpan foto galeri.',
-                );
-            },
-            onNetworkError: () => {
-                toast.error('Koneksi terganggu. Silakan coba lagi.');
-            },
+            }),
         });
     };
 
@@ -286,23 +170,12 @@ export default function AdminGalleryIndex({
                 setDeletingItem(null);
                 deleteForm.clearErrors();
             },
-            onHttpException: () => {
-                toast.error(
+            ...createAdminRequestErrorHandlers({
+                serverErrorMessage:
                     'Terjadi kesalahan server saat menghapus foto galeri.',
-                );
-            },
-            onNetworkError: () => {
-                toast.error('Koneksi terganggu. Silakan coba lagi.');
-            },
+            }),
         });
     };
-
-    const modalPreviewSrc =
-        previewUrl !== null
-            ? previewUrl
-            : editingItem !== null
-              ? editingItem.image_url
-              : SMART_IMAGE_FALLBACK;
 
     let imageStatusText =
         'Foto galeri wajib diunggah sebelum data dapat disimpan.';
@@ -372,24 +245,12 @@ export default function AdminGalleryIndex({
                     </div>
 
                     {items.length === 0 ? (
-                        <div
-                            className="px-6 py-12 text-center sm:py-16"
+                        <EmptyState
+                            icon={ImageIcon}
                             data-test="gallery-empty-state"
-                        >
-                            <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                                <ImageIcon
-                                    className="size-6"
-                                    aria-hidden="true"
-                                />
-                            </span>
-                            <h3 className="font-display text-base font-bold text-slate-900">
-                                Belum ada foto galeri
-                            </h3>
-                            <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
-                                Unggah foto dokumentasi kegiatan pertama untuk
-                                menampilkannya pada halaman galeri publik.
-                            </p>
-                            <div className="mt-5">
+                            title="Belum ada foto galeri"
+                            description="Unggah foto dokumentasi kegiatan pertama untuk menampilkannya pada halaman galeri publik."
+                            action={
                                 <Button
                                     type="button"
                                     onClick={openCreateModal}
@@ -401,78 +262,76 @@ export default function AdminGalleryIndex({
                                     />
                                     Unggah Foto Pertama
                                 </Button>
-                            </div>
-                        </div>
+                            }
+                        />
                     ) : (
                         <>
-                            <div
-                                data-test="gallery-grid"
-                                className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3"
-                            >
-                                {items.map((item) => (
-                                    <article
-                                        key={item.id}
-                                        data-test="gallery-card"
-                                        className="flex flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white"
-                                    >
-                                        <div className="aspect-[4/3] overflow-hidden bg-slate-100">
-                                            <SmartImage
-                                                src={item.image_url}
-                                                alt={item.title}
-                                                className="h-full w-full object-cover"
+                            <MobileCardList
+                                variant="grid"
+                                items={items}
+                                getItemKey={(item) => item.id}
+                                listTestId="gallery-grid"
+                                itemTestId="gallery-card"
+                                renderHeader={(item) => (
+                                    <div className="aspect-[4/3] overflow-hidden bg-slate-100">
+                                        <SmartImage
+                                            src={item.image_url}
+                                            alt={item.title}
+                                            className="h-full w-full object-cover"
+                                        />
+                                    </div>
+                                )}
+                                renderContent={(item) => (
+                                    <div className="p-5">
+                                        <h3 className="font-display text-sm font-bold text-slate-900">
+                                            {item.title}
+                                        </h3>
+                                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">
+                                            {item.description}
+                                        </p>
+                                    </div>
+                                )}
+                                renderActions={(item) => (
+                                    <>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => openEditModal(item)}
+                                            aria-label={`Ubah ${item.title}`}
+                                            className="h-auto rounded-full border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand hover:text-brand focus-visible:ring-brand/40"
+                                        >
+                                            <Pencil
+                                                className="size-3.5"
+                                                aria-hidden="true"
                                             />
-                                        </div>
+                                            Ubah
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() =>
+                                                openDeleteDialog(item)
+                                            }
+                                            aria-label={`Hapus ${item.title}`}
+                                            className="h-auto rounded-full bg-red-50 px-3.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 hover:text-red-700 focus-visible:ring-red-200"
+                                        >
+                                            <Trash2
+                                                className="size-3.5"
+                                                aria-hidden="true"
+                                            />
+                                            Hapus
+                                        </Button>
+                                    </>
+                                )}
+                            />
 
-                                        <div className="flex flex-1 flex-col justify-between">
-                                            <div className="p-5">
-                                                <h3 className="font-display text-sm font-bold text-slate-900">
-                                                    {item.title}
-                                                </h3>
-                                                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">
-                                                    {item.description}
-                                                </p>
-                                            </div>
-
-                                            <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        openEditModal(item)
-                                                    }
-                                                    aria-label={`Ubah ${item.title}`}
-                                                    className="h-auto rounded-full border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand hover:text-brand focus-visible:ring-brand/40"
-                                                >
-                                                    <Pencil
-                                                        className="size-3.5"
-                                                        aria-hidden="true"
-                                                    />
-                                                    Ubah
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        openDeleteDialog(item)
-                                                    }
-                                                    aria-label={`Hapus ${item.title}`}
-                                                    className="h-auto rounded-full bg-red-50 px-3.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 hover:text-red-700 focus-visible:ring-red-200"
-                                                >
-                                                    <Trash2
-                                                        className="size-3.5"
-                                                        aria-hidden="true"
-                                                    />
-                                                    Hapus
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    </article>
-                                ))}
-                            </div>
-
-                            <AdminGalleryPagination pagination={pagination} />
+                            <Pagination
+                                pagination={pagination}
+                                itemLabel="foto"
+                                ariaLabel="Navigasi halaman galeri"
+                            />
                         </>
                     )}
                 </section>
@@ -488,6 +347,11 @@ export default function AdminGalleryIndex({
             >
                 <DialogContent
                     showCloseButton={!form.processing}
+                    onEscapeKeyDown={(event) => {
+                        if (form.processing) {
+                            event.preventDefault();
+                        }
+                    }}
                     className="max-h-[90vh] overflow-y-auto rounded-3xl border-slate-200 bg-white p-6 sm:max-w-xl"
                 >
                     <DialogHeader>
@@ -504,6 +368,11 @@ export default function AdminGalleryIndex({
                     </DialogHeader>
 
                     <form onSubmit={handleFormSubmit} className="space-y-4">
+                        <FormErrorSummary
+                            errors={form.errors}
+                            fieldLabels={GALLERY_FIELD_LABELS}
+                        />
+
                         <div className="grid gap-1.5">
                             <Label
                                 htmlFor="gallery-title"
@@ -523,14 +392,10 @@ export default function AdminGalleryIndex({
                                     form.setData('title', event.target.value)
                                 }
                                 placeholder="Masukkan judul foto galeri..."
-                                aria-invalid={
-                                    form.errors.title ? true : undefined
-                                }
-                                aria-describedby={
-                                    form.errors.title
-                                        ? 'gallery-title-error'
-                                        : undefined
-                                }
+                                {...getFieldErrorProps(
+                                    'gallery-title-error',
+                                    form.errors.title,
+                                )}
                                 className="h-11 rounded-2xl border-slate-200 bg-slate-50/70 px-4 text-sm focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                             />
                             <InputError
@@ -561,14 +426,10 @@ export default function AdminGalleryIndex({
                                     )
                                 }
                                 placeholder="Tuliskan keterangan kegiatan pada foto..."
-                                aria-invalid={
-                                    form.errors.description ? true : undefined
-                                }
-                                aria-describedby={
-                                    form.errors.description
-                                        ? 'gallery-description-error'
-                                        : undefined
-                                }
+                                {...getFieldErrorProps(
+                                    'gallery-description-error',
+                                    form.errors.description,
+                                )}
                                 className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-slate-900 transition outline-none placeholder:text-slate-400 focus:border-brand focus:bg-white focus-visible:ring-3 focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
                             />
                             <InputError
@@ -577,87 +438,33 @@ export default function AdminGalleryIndex({
                             />
                         </div>
 
-                        <div className="space-y-2">
-                            <Label className="text-xs font-semibold text-slate-700">
-                                Foto Galeri{' '}
-                                {editingItem !== null
+                        <ImageUploadField
+                            id="gallery-image-input"
+                            name="image_path"
+                            label="Foto Galeri"
+                            required={editingItem === null}
+                            requiredLabel={
+                                editingItem !== null
                                     ? '(Opsional saat edit)'
-                                    : '(Wajib)'}
-                            </Label>
-                            <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:flex-row sm:items-center">
-                                <SmartImage
-                                    src={modalPreviewSrc}
-                                    alt="Preview foto galeri"
-                                    data-test="gallery-image-preview"
-                                    className="h-20 w-28 shrink-0 rounded-2xl border border-slate-200 object-cover"
-                                />
-                                <div className="min-w-0 flex-1 space-y-2">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <input
-                                            ref={fileInputRef}
-                                            id="gallery-image-input"
-                                            name="image_path"
-                                            type="file"
-                                            accept="image/jpeg,image/png,image/webp"
-                                            disabled={form.processing}
-                                            onChange={handleFileChange}
-                                            data-test="gallery-image-input"
-                                            className="sr-only"
-                                        />
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={form.processing}
-                                            onClick={() =>
-                                                fileInputRef.current?.click()
-                                            }
-                                            data-test="upload-gallery-image-button"
-                                            className="h-auto rounded-full border-blue-200 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand hover:bg-blue-100/80 hover:text-brand"
-                                        >
-                                            <Upload
-                                                className="size-3.5"
-                                                aria-hidden="true"
-                                            />
-                                            {editingItem !== null
-                                                ? 'Ganti Foto'
-                                                : 'Pilih Foto'}
-                                        </Button>
-
-                                        {form.data.image_path !== null && (
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                disabled={form.processing}
-                                                onClick={
-                                                    handleClearSelectedFile
-                                                }
-                                                data-test="clear-selected-gallery-image-button"
-                                                className="h-auto rounded-full px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/70"
-                                            >
-                                                Batalkan Pilihan
-                                            </Button>
-                                        )}
-                                    </div>
-
-                                    <p
-                                        data-test="gallery-image-status"
-                                        className="text-[11px] leading-relaxed text-slate-600"
-                                    >
-                                        {imageStatusText}
-                                    </p>
-                                    <p className="text-[11px] text-slate-400">
-                                        Format JPG, PNG, atau WebP. Maksimal 5
-                                        MB.
-                                    </p>
-                                </div>
-                            </div>
-                            <InputError
-                                id="gallery-image-error"
-                                message={form.errors.image_path}
-                            />
-                        </div>
+                                    : '(Wajib)'
+                            }
+                            value={form.data.image_path}
+                            onChange={handleFileChange}
+                            currentImageUrl={editingItem?.image_url ?? null}
+                            hasExistingImage={editingItem !== null}
+                            processing={form.processing}
+                            error={form.errors.image_path}
+                            statusText={imageStatusText}
+                            previewAlt="Preview foto galeri"
+                            uploadButtonLabel="Pilih Foto"
+                            replaceButtonLabel="Ganti Foto"
+                            previewTestId="gallery-image-preview"
+                            inputTestId="gallery-image-input"
+                            uploadButtonTestId="upload-gallery-image-button"
+                            clearButtonTestId="clear-selected-gallery-image-button"
+                            statusTestId="gallery-image-status"
+                            errorId="gallery-image-error"
+                        />
 
                         <DialogFooter className="pt-2">
                             <Button
@@ -669,85 +476,45 @@ export default function AdminGalleryIndex({
                             >
                                 Batal
                             </Button>
-                            <Button
+                            <ProcessingButton
                                 type="submit"
-                                disabled={form.processing}
+                                processing={form.processing}
+                                processingLabel="Menyimpan..."
                                 data-test="save-gallery-button"
                                 className="h-auto rounded-full bg-brand px-6 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:ring-brand/40"
                             >
-                                {form.processing && (
-                                    <Spinner
-                                        className="size-3.5"
-                                        aria-hidden="true"
-                                    />
-                                )}
-                                {form.processing
-                                    ? 'Menyimpan...'
-                                    : editingItem !== null
-                                      ? 'Simpan Perubahan'
-                                      : 'Simpan Foto'}
-                            </Button>
+                                {editingItem !== null
+                                    ? 'Simpan Perubahan'
+                                    : 'Simpan Foto'}
+                            </ProcessingButton>
                         </DialogFooter>
                     </form>
                 </DialogContent>
             </Dialog>
 
-            <Dialog
+            <ConfirmDialog
                 open={deletingItem !== null}
                 onOpenChange={(open) => {
                     if (!open) {
                         closeDeleteDialog();
                     }
                 }}
-            >
-                <DialogContent
-                    showCloseButton={!deleteForm.processing}
-                    className="rounded-3xl border-slate-200 bg-white p-6 sm:max-w-md"
-                >
-                    <DialogHeader>
-                        <DialogTitle className="font-display text-lg font-bold text-slate-900">
-                            {deletingItem !== null
-                                ? `Hapus Foto Galeri "${deletingItem.title}"?`
-                                : 'Hapus Foto Galeri'}
-                        </DialogTitle>
-                        <DialogDescription className="text-xs leading-relaxed text-slate-600">
-                            {deletingItem !== null
-                                ? `Foto "${deletingItem.title}" beserta berkas gambarnya akan dihapus dari galeri publik secara permanen.`
-                                : 'Foto galeri beserta berkas gambarnya akan dihapus secara permanen.'}
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <DialogFooter className="pt-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            disabled={deleteForm.processing}
-                            onClick={closeDeleteDialog}
-                            className="h-auto rounded-full border-slate-200 px-5 py-2.5 text-xs font-semibold text-slate-700"
-                        >
-                            Batal
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            disabled={deleteForm.processing}
-                            onClick={handleDeleteConfirm}
-                            data-test="confirm-delete-gallery-button"
-                            className="h-auto rounded-full px-5 py-2.5 text-xs font-semibold"
-                        >
-                            {deleteForm.processing && (
-                                <Spinner
-                                    className="size-3.5"
-                                    aria-hidden="true"
-                                />
-                            )}
-                            {deleteForm.processing
-                                ? 'Menghapus...'
-                                : 'Hapus Foto'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                title={
+                    deletingItem !== null
+                        ? `Hapus Foto Galeri "${deletingItem.title}"?`
+                        : 'Hapus Foto Galeri'
+                }
+                description={
+                    deletingItem !== null
+                        ? `Foto "${deletingItem.title}" beserta berkas gambarnya akan dihapus dari galeri publik secara permanen.`
+                        : 'Foto galeri beserta berkas gambarnya akan dihapus secara permanen.'
+                }
+                confirmLabel="Hapus Foto"
+                processingLabel="Menghapus..."
+                processing={deleteForm.processing}
+                onConfirm={handleDeleteConfirm}
+                confirmTestId="confirm-delete-gallery-button"
+            />
         </>
     );
 }
