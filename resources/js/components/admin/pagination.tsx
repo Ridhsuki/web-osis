@@ -169,7 +169,7 @@ export function Pagination({
                                 key={`${label}-${itemIndex}`}
                                 aria-hidden={isEllipsis ? true : undefined}
                                 aria-disabled={!isEllipsis ? true : undefined}
-                                className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-300 select-none"
+                                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 select-none"
                             >
                                 {label}
                             </span>
@@ -181,7 +181,7 @@ export function Pagination({
                             <span
                                 key={`${label}-${itemIndex}`}
                                 aria-current="page"
-                                className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-2xs"
+                                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-brand px-3 py-2 text-xs font-semibold text-white shadow-2xs"
                             >
                                 {label}
                             </span>
@@ -199,7 +199,7 @@ export function Pagination({
                             key={`${label}-${itemIndex}`}
                             href={resolvedUrl}
                             preserveScroll={preserveScroll}
-                            className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40"
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40"
                         >
                             {label}
                         </Link>

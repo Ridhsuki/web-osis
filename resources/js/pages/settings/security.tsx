@@ -172,7 +172,7 @@ export default function Security(props: Props) {
                                     <p
                                         role="status"
                                         aria-live="polite"
-                                        className="text-sm font-medium text-emerald-600"
+                                        className="text-sm font-medium text-emerald-700"
                                     >
                                         Kata sandi berhasil diperbarui.
                                     </p>

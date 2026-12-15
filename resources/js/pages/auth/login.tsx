@@ -12,7 +12,7 @@ import AuthCardLayout from '@/layouts/auth/auth-card-layout';
 import { store } from '@/routes/login';
 
 const inputClassName =
-    'h-auto rounded-2xl border-slate-200 bg-[#F8FAFC] px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:border-[#0066FF] focus-visible:bg-white focus-visible:ring-[#0066FF]/20 aria-invalid:border-red-500 aria-invalid:ring-red-500/20';
+    'h-auto rounded-2xl border-slate-200 bg-[#F8FAFC] px-4 py-3 text-sm text-slate-900 placeholder:text-slate-600 focus-visible:border-[#0066FF] focus-visible:bg-white focus-visible:ring-[#0066FF]/20 aria-invalid:border-red-500 aria-invalid:ring-red-500/20';
 
 export default function Login() {
     return (
@@ -135,7 +135,7 @@ export default function Login() {
                                 />
                             </div>
 
-                            <div className="flex items-center gap-2.5 pt-0.5">
+                            <div className="flex min-h-11 items-center gap-2.5 pt-0.5">
                                 <Checkbox
                                     id="remember"
                                     name="remember"

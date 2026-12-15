@@ -259,7 +259,7 @@ export default function AdminNewsIndex({
                     target="_blank"
                     rel="noopener noreferrer"
                     title={`Buka /berita/${article.slug}`}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 transition hover:bg-brand-soft hover:text-brand"
+                    className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 transition hover:bg-brand-soft hover:text-brand"
                 >
                     <span className="truncate">{article.slug}</span>
                     <ExternalLink
@@ -425,7 +425,7 @@ export default function AdminNewsIndex({
                                                 )}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="mt-1 inline-flex max-w-full items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-brand"
+                                                className="mt-1 inline-flex min-h-11 max-w-full items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-brand"
                                             >
                                                 <span className="truncate">
                                                     /berita/{article.slug}
@@ -722,7 +722,7 @@ export default function AdminNewsIndex({
                                     'news-content-error',
                                     form.errors.content,
                                 )}
-                                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-slate-900 transition outline-none placeholder:text-slate-400 focus:border-brand focus:bg-white focus-visible:ring-3 focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
+                                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-slate-900 transition outline-none placeholder:text-slate-600 focus:border-brand focus:bg-white focus-visible:ring-3 focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
                             />
                             <InputError
                                 id="news-content-error"

@@ -592,7 +592,7 @@ export default function AdminMembersIndex({
                                 </label>
                                 <Search
                                     aria-hidden="true"
-                                    className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400"
+                                    className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-500"
                                 />
                                 <Input
                                     id="admin-member-search"
@@ -605,7 +605,7 @@ export default function AdminMembersIndex({
                                     placeholder="Cari nama atau visi & misi anggota..."
                                     autoComplete="off"
                                     data-test="member-search-input"
-                                    className="h-10 rounded-full border-slate-200 bg-slate-50/70 pr-4 pl-10 text-xs focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30 sm:text-sm"
+                                    className="h-11 rounded-full border-slate-200 bg-slate-50/70 pr-4 pl-10 text-xs placeholder:text-slate-600 focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30 sm:text-sm"
                                 />
                             </form>
 
@@ -633,7 +633,7 @@ export default function AdminMembersIndex({
                                         <SelectTrigger
                                             aria-label="Filter berdasarkan divisi"
                                             data-test="member-division-filter"
-                                            className="h-10 w-full rounded-full border-slate-200 bg-slate-50/70 px-4 text-xs font-medium text-slate-700 focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30 sm:w-64"
+                                            className="h-11 w-full rounded-full border-slate-200 bg-slate-50/70 px-4 text-xs font-medium text-slate-700 focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30 sm:w-64"
                                         >
                                             <SelectValue placeholder="Semua Divisi" />
                                         </SelectTrigger>
@@ -660,7 +660,7 @@ export default function AdminMembersIndex({
                                         size="sm"
                                         onClick={handleResetFilters}
                                         data-test="reset-member-filters-button"
-                                        className="h-10 rounded-full border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:border-brand hover:text-brand"
+                                        className="h-11 rounded-full border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:border-brand hover:text-brand"
                                     >
                                         <RotateCcw
                                             className="size-3.5"
@@ -1076,7 +1076,7 @@ export default function AdminMembersIndex({
                                     'member-vision-mission-error',
                                     form.errors.vision_mission,
                                 )}
-                                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-slate-900 transition outline-none placeholder:text-slate-400 focus:border-brand focus:bg-white focus-visible:ring-3 focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
+                                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-slate-900 transition outline-none placeholder:text-slate-600 focus:border-brand focus:bg-white focus-visible:ring-3 focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
                             />
                             <InputError
                                 id="member-vision-mission-error"

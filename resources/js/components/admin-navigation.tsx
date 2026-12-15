@@ -19,7 +19,7 @@ export default function AdminNavigation({ onNavigate }: AdminNavigationProps) {
 
     return (
         <nav aria-label="Navigasi admin">
-            <p className="mb-3 px-3 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+            <p className="mb-3 px-3 text-[10px] font-bold tracking-wider text-slate-600 uppercase">
                 Manajemen Konten
             </p>
             <ul className="space-y-1.5">
@@ -35,7 +35,7 @@ export default function AdminNavigation({ onNavigate }: AdminNavigationProps) {
                                 <div
                                     aria-disabled="true"
                                     data-upcoming="true"
-                                    className="flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs font-semibold text-slate-400"
+                                    className="flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs font-semibold text-slate-500"
                                 >
                                     <span className="flex min-w-0 items-center gap-3">
                                         <item.icon

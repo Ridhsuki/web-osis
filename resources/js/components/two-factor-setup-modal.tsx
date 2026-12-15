@@ -24,7 +24,10 @@ import { confirm } from '@/routes/two-factor';
 
 function GridScanIcon() {
     return (
-        <div className="mb-3 rounded-full border border-border bg-card p-0.5 shadow-sm">
+        <div
+            aria-hidden="true"
+            className="mb-3 rounded-full border border-border bg-card p-0.5 shadow-sm"
+        >
             <div className="relative overflow-hidden rounded-full border border-border bg-muted p-2.5">
                 <div className="absolute inset-0 grid grid-cols-5 opacity-50">
                     {Array.from({ length: 5 }, (_, i) => (
@@ -119,7 +122,7 @@ function TwoFactorSetupStep({
                                         type="button"
                                         aria-label="Salin kunci pengaturan"
                                         onClick={() => copy(manualSetupKey)}
-                                        className="border-l border-border px-3 hover:bg-muted"
+                                        className="inline-flex min-h-11 min-w-11 items-center justify-center border-l border-border px-3 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
                                     >
                                         <IconComponent
                                             className="w-4"
@@ -180,6 +183,17 @@ function TwoFactorVerificationStep({
                                 disabled={processing}
                                 pattern={REGEXP_ONLY_DIGITS}
                                 autoFocus
+                                aria-label="Kode verifikasi enam digit"
+                                aria-invalid={
+                                    errors?.confirmTwoFactorAuthentication?.code
+                                        ? true
+                                        : undefined
+                                }
+                                aria-describedby={
+                                    errors?.confirmTwoFactorAuthentication?.code
+                                        ? 'two-factor-verify-code-error'
+                                        : undefined
+                                }
                             >
                                 <InputOTPGroup>
                                     {Array.from(
@@ -194,6 +208,7 @@ function TwoFactorVerificationStep({
                                 </InputOTPGroup>
                             </InputOTP>
                             <InputError
+                                id="two-factor-verify-code-error"
                                 message={
                                     errors?.confirmTwoFactorAuthentication?.code
                                 }

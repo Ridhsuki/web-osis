@@ -74,7 +74,7 @@ function NewsPaginationControls({
                                 <span
                                     key={`${link.label}-${index}`}
                                     aria-disabled="true"
-                                    className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 opacity-40 select-none"
+                                    className="inline-flex min-h-11 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500 select-none"
                                 >
                                     {content}
                                 </span>
@@ -85,7 +85,7 @@ function NewsPaginationControls({
                             <Link
                                 key={`${link.label}-${index}`}
                                 href={link.url}
-                                className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40"
+                                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40"
                             >
                                 {content}
                             </Link>
@@ -97,7 +97,7 @@ function NewsPaginationControls({
                             <span
                                 key={`${link.label}-${index}`}
                                 aria-hidden="true"
-                                className="px-1.5 text-xs font-semibold text-slate-400"
+                                className="px-1.5 text-xs font-semibold text-slate-500"
                             >
                                 {link.label}
                             </span>
@@ -109,7 +109,7 @@ function NewsPaginationControls({
                             <span
                                 key={`${link.label}-${index}`}
                                 aria-current="page"
-                                className="inline-flex size-9 items-center justify-center rounded-full bg-brand text-xs font-bold text-white shadow-2xs"
+                                className="inline-flex size-11 items-center justify-center rounded-full bg-brand text-xs font-bold text-white shadow-2xs"
                             >
                                 {link.label}
                             </span>
@@ -121,7 +121,7 @@ function NewsPaginationControls({
                             key={`${link.label}-${index}`}
                             href={link.url}
                             aria-label={`Halaman ${link.label}`}
-                            className="inline-flex size-9 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600 transition outline-none hover:bg-slate-200 focus-visible:ring-3 focus-visible:ring-brand/40"
+                            className="inline-flex size-11 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600 transition outline-none hover:bg-slate-200 focus-visible:ring-3 focus-visible:ring-brand/40"
                         >
                             {link.label}
                         </Link>
@@ -196,7 +196,7 @@ export default function NewsIndex({ articles, pagination }: NewsIndexProps) {
                                                 </div>
                                                 <div className="flex flex-1 flex-col justify-between p-5 sm:p-7">
                                                     <div>
-                                                        <div className="mb-2.5 flex items-center gap-2 text-xs font-medium text-slate-400 sm:mb-3">
+                                                        <div className="mb-2.5 flex items-center gap-2 text-xs font-medium text-slate-500 sm:mb-3">
                                                             <Calendar
                                                                 aria-hidden="true"
                                                                 className="size-3.5 text-brand"

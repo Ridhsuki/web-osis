@@ -587,7 +587,7 @@ export default function AdminPillarsIndex({
                                     'pillar-description-error',
                                     form.errors.description,
                                 )}
-                                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-slate-900 transition outline-none placeholder:text-slate-400 focus:border-brand focus:bg-white focus-visible:ring-3 focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
+                                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-slate-900 transition outline-none placeholder:text-slate-600 focus:border-brand focus:bg-white focus-visible:ring-3 focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
                             />
                             <InputError
                                 id="pillar-description-error"
@@ -639,7 +639,7 @@ export default function AdminPillarsIndex({
                                 sourceSelector={
                                     <div className="flex flex-wrap gap-2">
                                         <label
-                                            className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                                            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brand/40 ${
                                                 iconSource === 'keep'
                                                     ? 'border-brand bg-brand-soft text-brand'
                                                     : 'border-slate-200 bg-white text-slate-600 hover:border-brand hover:text-brand'
@@ -667,7 +667,7 @@ export default function AdminPillarsIndex({
                                         </label>
 
                                         <label
-                                            className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                                            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brand/40 ${
                                                 iconSource === 'upload'
                                                     ? 'border-brand bg-brand-soft text-brand'
                                                     : 'border-slate-200 bg-white text-slate-600 hover:border-brand hover:text-brand'
@@ -695,7 +695,7 @@ export default function AdminPillarsIndex({
                                         </label>
 
                                         <label
-                                            className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                                            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brand/40 ${
                                                 iconSource === 'member'
                                                     ? 'border-brand bg-brand-soft text-brand'
                                                     : 'border-slate-200 bg-white text-slate-600 hover:border-brand hover:text-brand'
@@ -743,7 +743,7 @@ export default function AdminPillarsIndex({
                                                 )
                                             }
                                             placeholder="Ketik nama anggota..."
-                                            className="h-10 rounded-xl border-slate-200 bg-slate-50/70 px-3 text-xs focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
+                                            className="h-11 rounded-xl border-slate-200 bg-slate-50/70 px-3 text-xs placeholder:text-slate-600 focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                                         />
 
                                         {memberPhotos.length === 0 ? (
@@ -788,7 +788,7 @@ export default function AdminPillarsIndex({
                                                                     isSelected
                                                                 }
                                                                 data-test="pillar-member-option"
-                                                                className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${
+                                                                className={`flex min-h-11 items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition outline-none focus-visible:ring-3 focus-visible:ring-brand/40 ${
                                                                     isSelected
                                                                         ? 'border-brand bg-brand-soft'
                                                                         : 'border-slate-200 bg-white hover:border-brand/60'

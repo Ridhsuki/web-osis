@@ -512,7 +512,12 @@ export default function AdminHomepageMediaIndex({
     };
 
     const jumpToLibrary = (): void => {
-        librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+        librarySectionRef.current?.scrollIntoView({
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)')
+                .matches
+                ? 'auto'
+                : 'smooth',
+        });
     };
 
     let imageStatusText =
@@ -1035,7 +1040,7 @@ export default function AdminHomepageMediaIndex({
                                     <div className="flex flex-wrap gap-2">
                                         {editingItem !== null && (
                                             <label
-                                                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                                                className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brand/40 ${
                                                     imageSource === 'keep'
                                                         ? 'border-brand bg-brand-soft text-brand'
                                                         : 'border-slate-200 bg-white text-slate-600 hover:border-brand hover:text-brand'
@@ -1066,7 +1071,7 @@ export default function AdminHomepageMediaIndex({
                                         )}
 
                                         <label
-                                            className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                                            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brand/40 ${
                                                 imageSource === 'upload'
                                                     ? 'border-brand bg-brand-soft text-brand'
                                                     : 'border-slate-200 bg-white text-slate-600 hover:border-brand hover:text-brand'
@@ -1094,7 +1099,7 @@ export default function AdminHomepageMediaIndex({
                                         </label>
 
                                         <label
-                                            className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                                            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brand/40 ${
                                                 imageSource === 'gallery'
                                                     ? 'border-brand bg-brand-soft text-brand'
                                                     : 'border-slate-200 bg-white text-slate-600 hover:border-brand hover:text-brand'
@@ -1142,7 +1147,7 @@ export default function AdminHomepageMediaIndex({
                                                 )
                                             }
                                             placeholder="Ketik judul foto galeri..."
-                                            className="h-10 rounded-xl border-slate-200 bg-slate-50/70 px-3 text-xs focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
+                                            className="h-11 rounded-xl border-slate-200 bg-slate-50/70 px-3 text-xs placeholder:text-slate-600 focus-visible:border-brand focus-visible:bg-white focus-visible:ring-brand/30"
                                         />
 
                                         {galleryItems.length === 0 ? (
@@ -1190,7 +1195,7 @@ export default function AdminHomepageMediaIndex({
                                                                     isSelected
                                                                 }
                                                                 data-test={`gallery-picker-option-${galleryItem.id}`}
-                                                                className={`flex flex-col overflow-hidden rounded-xl border text-left transition ${
+                                                                className={`flex flex-col overflow-hidden rounded-xl border text-left transition outline-none focus-visible:ring-3 focus-visible:ring-brand/40 ${
                                                                     isSelected
                                                                         ? 'border-brand bg-brand-soft ring-2 ring-brand/20'
                                                                         : 'border-slate-200 bg-white hover:border-brand/60'

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     InputOTP,
     InputOTPGroup,
@@ -64,7 +65,14 @@ export default function TwoFactorChallenge() {
                         <>
                             {showRecoveryInput ? (
                                 <>
+                                    <Label
+                                        htmlFor="recovery_code"
+                                        className="sr-only"
+                                    >
+                                        Kode pemulihan
+                                    </Label>
                                     <Input
+                                        id="recovery_code"
                                         name="recovery_code"
                                         type="text"
                                         placeholder="Masukkan kode pemulihan"
@@ -75,8 +83,14 @@ export default function TwoFactorChallenge() {
                                                 ? true
                                                 : undefined
                                         }
+                                        aria-describedby={
+                                            errors.recovery_code
+                                                ? 'recovery-code-error'
+                                                : undefined
+                                        }
                                     />
                                     <InputError
+                                        id="recovery-code-error"
                                         message={errors.recovery_code}
                                     />
                                 </>
@@ -91,6 +105,15 @@ export default function TwoFactorChallenge() {
                                             disabled={processing}
                                             pattern={REGEXP_ONLY_DIGITS}
                                             autoFocus
+                                            aria-label="Kode autentikasi enam digit"
+                                            aria-invalid={
+                                                errors.code ? true : undefined
+                                            }
+                                            aria-describedby={
+                                                errors.code
+                                                    ? 'authentication-code-error'
+                                                    : undefined
+                                            }
                                         >
                                             <InputOTPGroup>
                                                 {Array.from(
@@ -105,7 +128,10 @@ export default function TwoFactorChallenge() {
                                             </InputOTPGroup>
                                         </InputOTP>
                                     </div>
-                                    <InputError message={errors.code} />
+                                    <InputError
+                                        id="authentication-code-error"
+                                        message={errors.code}
+                                    />
                                 </div>
                             )}
 
@@ -121,7 +147,7 @@ export default function TwoFactorChallenge() {
                                 <span>atau Anda dapat </span>
                                 <button
                                     type="button"
-                                    className="cursor-pointer text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current!"
+                                    className="inline-flex min-h-11 cursor-pointer items-center rounded-sm px-1 text-foreground underline decoration-neutral-500 underline-offset-4 transition-colors duration-300 ease-out outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring"
                                     onClick={() =>
                                         toggleRecoveryMode(clearErrors)
                                     }

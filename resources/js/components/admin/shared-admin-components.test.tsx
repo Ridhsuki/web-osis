@@ -15,6 +15,7 @@ import {
     resolvePaginationUrl,
 } from '@/components/admin';
 import InputError, { getFieldErrorProps } from '@/components/input-error';
+import PasswordInput from '@/components/password-input';
 import { syncObjectUrl, useObjectUrl } from '@/hooks/use-object-url';
 
 const hookState = vi.hoisted(() => ({
@@ -558,5 +559,24 @@ describe('EmptyState, Pagination, DataTable, MobileCardList, FormErrorSummary, I
         expect(html).toContain('aria-busy="true"');
         expect(html).toContain('Menyimpan...');
         expect(html).not.toContain('Simpan Divisi');
+    });
+
+    it('renders PasswordInput with Indonesian toggle defaults, aria-pressed, and error associations', () => {
+        const html = renderToStaticMarkup(
+            <PasswordInput
+                id="admin-password"
+                name="password"
+                aria-invalid={true}
+                aria-describedby="admin-password-error"
+            />,
+        );
+
+        expect(html).toContain('type="password"');
+        expect(html).toContain('aria-label="Tampilkan kata sandi"');
+        expect(html).toContain('aria-pressed="false"');
+        expect(html).toContain('aria-invalid="true"');
+        expect(html).toContain('aria-describedby="admin-password-error"');
+        expect(html).toContain('aria-hidden="true"');
+        expect(html).toContain('min-w-11');
     });
 });

@@ -35,7 +35,7 @@ export default function MemberDetailModal({
             {member && (
                 <DialogContent
                     onCloseAutoFocus={(event) => {
-                        if (!returnFocusTo) {
+                        if (!returnFocusTo || !returnFocusTo.isConnected) {
                             return;
                         }
 
@@ -61,7 +61,7 @@ export default function MemberDetailModal({
                         <div className="flex flex-col justify-between p-5 sm:p-8 md:col-span-7">
                             <div>
                                 <div className="mb-2.5 flex flex-wrap items-center gap-1.5 sm:mb-3 sm:gap-2">
-                                    <span className="rounded-full bg-brand-soft px-3 py-1 text-[11px] font-semibold text-brand sm:text-xs">
+                                    <span className="rounded-full bg-brand-soft px-3 py-1 text-[11px] font-semibold text-brand-hover sm:text-xs">
                                         {member.division_name}
                                     </span>
                                     <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-700 sm:text-xs">
@@ -74,7 +74,7 @@ export default function MemberDetailModal({
                                 </DialogTitle>
 
                                 <div className="rounded-2xl border border-slate-100 bg-[#F8FAFC] p-3.5 sm:p-4">
-                                    <p className="mb-1.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase sm:mb-2 sm:text-[11px]">
+                                    <p className="mb-1.5 text-[10px] font-bold tracking-wider text-slate-600 uppercase sm:mb-2 sm:text-[11px]">
                                         Visi &amp; Misi Kepengurusan
                                     </p>
                                     <p className="text-xs leading-relaxed whitespace-pre-line text-slate-700 sm:text-sm">
@@ -83,7 +83,7 @@ export default function MemberDetailModal({
                                 </div>
                             </div>
 
-                            <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5 text-[11px] text-slate-400 sm:mt-6 sm:pt-4">
+                            <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5 text-[11px] text-slate-600 sm:mt-6 sm:pt-4">
                                 {member.registered_at_label ? (
                                     <span>
                                         Terdaftar: {member.registered_at_label}
@@ -94,7 +94,7 @@ export default function MemberDetailModal({
                                 <button
                                     type="button"
                                     onClick={onClose}
-                                    className="rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition outline-none hover:bg-slate-800 focus-visible:ring-3 focus-visible:ring-brand/40 sm:px-5"
+                                    className="inline-flex min-h-11 items-center rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition outline-none hover:bg-slate-800 focus-visible:ring-3 focus-visible:ring-brand/40 sm:px-5"
                                 >
                                     Tutup Profil
                                 </button>

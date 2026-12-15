@@ -105,7 +105,7 @@ export default function GalleryLightbox({
                             type="button"
                             onClick={onClose}
                             aria-label="Tutup pratinjau foto"
-                            className="rounded-full bg-slate-800 p-2 text-slate-300 transition outline-none hover:bg-slate-700 hover:text-white focus-visible:ring-3 focus-visible:ring-brand/60 motion-reduce:transition-none"
+                            className="inline-flex size-11 items-center justify-center rounded-full bg-slate-800 text-slate-300 transition outline-none hover:bg-slate-700 hover:text-white focus-visible:ring-3 focus-visible:ring-brand/60 motion-reduce:transition-none"
                         >
                             <X aria-hidden="true" className="size-4" />
                         </button>
@@ -125,7 +125,7 @@ export default function GalleryLightbox({
                                     type="button"
                                     onClick={handlePrevious}
                                     aria-label="Foto sebelumnya"
-                                    className="absolute top-1/2 left-2.5 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 shadow-lg transition outline-none hover:bg-white focus-visible:ring-3 focus-visible:ring-brand/60 motion-reduce:transition-none sm:left-4 sm:size-10"
+                                    className="absolute top-1/2 left-2.5 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white text-slate-900 shadow-lg transition outline-none hover:bg-slate-100 focus-visible:ring-3 focus-visible:ring-brand/60 motion-reduce:transition-none sm:left-4"
                                 >
                                     <ChevronLeft
                                         aria-hidden="true"
@@ -136,7 +136,7 @@ export default function GalleryLightbox({
                                     type="button"
                                     onClick={handleNext}
                                     aria-label="Foto berikutnya"
-                                    className="absolute top-1/2 right-2.5 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 shadow-lg transition outline-none hover:bg-white focus-visible:ring-3 focus-visible:ring-brand/60 motion-reduce:transition-none sm:right-4 sm:size-10"
+                                    className="absolute top-1/2 right-2.5 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white text-slate-900 shadow-lg transition outline-none hover:bg-slate-100 focus-visible:ring-3 focus-visible:ring-brand/60 motion-reduce:transition-none sm:right-4"
                                 >
                                     <ChevronRight
                                         aria-hidden="true"
