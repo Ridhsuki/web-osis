@@ -147,7 +147,10 @@ for the Dana OSIS admin feature (Issue #39).
     - `POST /admin/berita` (`admin.news.store`) → `App\Http\Controllers\Admin\NewsArticleController@store`
     - `PUT|PATCH /admin/berita/{newsArticle}` (`admin.news.update`) → `App\Http\Controllers\Admin\NewsArticleController@update`
     - `DELETE /admin/berita/{newsArticle}` (`admin.news.destroy`) → `App\Http\Controllers\Admin\NewsArticleController@destroy`
-    - `GET /admin/galeri` (`admin.gallery.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/galeri` (`admin.gallery.index`) → `App\Http\Controllers\Admin\GalleryItemController@index`
+    - `POST /admin/galeri` (`admin.gallery.store`) → `App\Http\Controllers\Admin\GalleryItemController@store`
+    - `PUT|PATCH /admin/galeri/{galleryItem}` (`admin.gallery.update`) → `App\Http\Controllers\Admin\GalleryItemController@update`
+    - `DELETE /admin/galeri/{galleryItem}` (`admin.gallery.destroy`) → `App\Http\Controllers\Admin\GalleryItemController@destroy`
 - **Authentication**: Admin access is protected by Laravel's server-side session
   authentication (`auth` middleware) via username login. Unauthenticated requests
   redirect to `/login`, and successful logins redirect to `/admin`.
@@ -206,12 +209,13 @@ for the Dana OSIS admin feature (Issue #39).
       registered routes: `Tambah Divisi Baru` (`admin.divisions.index`), `Tambah Anggota Baru`
       (`admin.members.index`), `Publikasikan Berita` (`admin.news.index`), `Unggah Galeri`
       (`admin.gallery.index`), and `Ganti Foto Hero & Banner Beranda` (`admin.homepage-media.index`).
-    - Until their CRUD issues ship, those five routes are served by the single reusable
-      `App\Http\Controllers\Admin\ModulePlaceholderController` and
-      `resources/js/pages/admin/module-placeholder.tsx`, which inform the administrator that
-      the module is not yet available without exposing forms or mutations.
-    - Full CRUD functionality remains scheduled for future issues: Divisi (#33), Anggota
-      (#34), Berita (#35), Galeri (#36), Pilar (#37), Beranda Media (#38), and Dana OSIS (#39).
+    - Divisi, Anggota, Berita, and Galeri now resolve to live CRUD pages. Until its
+      CRUD issue ships, `Ganti Foto Hero & Banner Beranda` is served by the single
+      reusable `App\Http\Controllers\Admin\ModulePlaceholderController` and
+      `resources/js/pages/admin/module-placeholder.tsx`, which inform the administrator
+      that the module is not yet available without exposing forms or mutations.
+    - Full CRUD functionality remains scheduled for future issues: Pilar (#37),
+      Beranda Media (#38), and Dana OSIS (#39).
 
 ## Admin shell and dashboard
 
@@ -264,14 +268,13 @@ for the Dana OSIS admin feature (Issue #39).
       registered routes: `Tambah Divisi Baru` (`admin.divisions.index`), `Tambah Anggota Baru`
       (`admin.members.index`), `Publikasikan Berita` (`admin.news.index`), `Unggah Galeri`
       (`admin.gallery.index`), and `Ganti Foto Hero & Banner Beranda` (`admin.homepage-media.index`).
-    - Until their CRUD issues ship, the remaining three routes are served by
-      the single reusable `App\Http\Controllers\Admin\ModulePlaceholderController`
-      and `resources/js/pages/admin/module-placeholder.tsx`, which inform the
-      administrator that the module is not yet available without exposing forms
-      or mutations.
+    - Divisi, Anggota, Berita, and Galeri resolve to live CRUD pages. Until its CRUD
+      issue ships, `Ganti Foto Hero & Banner Beranda` is served by the single reusable
+      `App\Http\Controllers\Admin\ModulePlaceholderController` and
+      `resources/js/pages/admin/module-placeholder.tsx`, which inform the administrator
+      that the module is not yet available without exposing forms or mutations.
     - Full CRUD functionality for remaining modules remains scheduled for future
-      issues: Berita (#35), Galeri (#36), Pilar (#37), Beranda Media (#38),
-      and Dana OSIS (#39).
+      issues: Pilar (#37), Beranda Media (#38), and Dana OSIS (#39).
 
 ## Admin Divisi CRUD
 
@@ -397,6 +400,71 @@ Authenticated administrators manage news articles under `/admin/berita`:
     - Changes immediately appear on public `/berita` (`news.index`), `/berita/{slug}`
       (`news.show`), admin dashboard statistics/latest news, and the shared public
       navbar search index (`BuildPublicSearchIndex`).
+
+## Admin Galeri CRUD
+
+Authenticated administrators manage gallery documentation under `/admin/galeri`:
+
+- **Controller & requests**: `App\Http\Controllers\Admin\GalleryItemController`
+  provides `index`, `store`, `update`, and `destroy`, backed by
+  `App\Http\Requests\Admin\StoreGalleryItemRequest` and
+  `App\Http\Requests\Admin\UpdateGalleryItemRequest` (sharing validation via
+  `App\Concerns\GalleryItemValidationRules`).
+- **Route model binding & listing**:
+    - `PUT|PATCH /admin/galeri/{galleryItem}` and `DELETE /admin/galeri/{galleryItem}`
+      resolve `GalleryItem` records by their numeric primary key.
+    - `index` renders `admin/gallery/index` (`resources/js/pages/admin/gallery/index.tsx`)
+      as a responsive card grid (`1` column on mobile, `2` on small screens, `3` on
+      large screens), paginated at `12` items per page and ordered newest first
+      (`created_at DESC, id DESC`). Each card exposes `id`, `title`, `description`,
+      and `image_url` without leaking internal `image_path` strings. Out-of-range
+      page requests redirect to the last valid page.
+- **Validation**:
+    - `title`: trimmed, `required`, `string`, `max:255` (`GalleryItem::MAX_TITLE_LENGTH`,
+      matching the `VARCHAR(255)` column).
+    - `description`: trimmed, `required`, `string`, `max:5000`
+      (`GalleryItem::MAX_DESCRIPTION_LENGTH`, safely within the non-nullable `TEXT`
+      column and consistent with other `TEXT`-backed editorial fields).
+    - `image_path` (create): required uploaded raster image validated with
+      `App\Rules\ImageUploadRules::required()`. Creation fails without an image and
+      no `GalleryItem` row is written.
+    - `image_path` (update): optional uploaded raster image validated with
+      `App\Rules\ImageUploadRules::optional()`. The stored image is retained when no
+      replacement file is submitted, so no update can leave a gallery item without
+      an image. There is no image-removal-only action.
+    - Every image upload shares the project media policy: `jpg`, `jpeg`, `png`, and
+      `webp` only, maximum 5 MB / 5120 KB, dimensions `1x1`–`8192x8192`, rejecting
+      SVG, spoofed MIME types, invalid image content, external URLs, base64 data
+      URIs, and manually supplied storage paths. Frontend-supplied `image_path`
+      strings never replace an actual uploaded file.
+- **Image lifecycle & public disk storage**:
+    - Images are stored on Laravel's `public` disk under `osis/gallery/{uuid}.{ext}`
+      (`MediaDirectory::Gallery`) through `App\Actions\Media\StoreImage`. The
+      relative path is persisted in `gallery_items.image_path`.
+    - Create, update, and delete persistence run inside `DB::transaction()`. If a
+      database write fails after upload, `StoreImage` (`DB::afterRollBack`) and the
+      controller exception cleanup remove the newly uploaded file via
+      `App\Actions\Media\DeleteImage`, so no orphan file remains and the previous
+      image is preserved.
+    - On replacement, the new file is stored first and the database reference is
+      updated inside the transaction. `App\Concerns\ManagesImageFiles` schedules
+      deletion of the previous file inside `DB::afterCommit()` only after verifying
+      no other record references the same path. The database never points at a file
+      that has already been deleted, and a failed after-commit cleanup cannot remove
+      the newly committed image because the controller registers an
+      `imageCommitted` after-commit flag before any model cleanup callback.
+    - Deleting an item deletes the Eloquent record first and removes its managed
+      image after commit through the same shared lifecycle hooks; files still
+      referenced by another gallery item are preserved.
+- **Multipart method spoofing**: The admin gallery form always submits through
+  `POST` with `forceFormData: true`. Edit submissions add `_method=PUT` to the
+  multipart form body, while create submissions stay plain `POST` requests. An
+  ordinary `POST` to the update URL without method spoofing is rejected with `405`.
+- **Public gallery integration**: Changes appear immediately on public `/galeri`
+  (`gallery.index`), which keeps its existing newest-first ordering, `12`-per-page
+  pagination, `image_url` accessor, and placeholder fallback. Updated titles and
+  descriptions are reflected, replaced images resolve to the new file, and deleted
+  items disappear from the public listing.
 
 ## Administrator account settings
 
