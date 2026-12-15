@@ -233,10 +233,10 @@ export default function AdminDashboard({
                             </h2>
                             <p className="mt-2 text-xs leading-relaxed text-slate-300">
                                 Dashboard, navigasi modul utama, Divisi,
-                                Anggota, dan Berita aktif sekarang. Modul
-                                lainnya menampilkan pratinjau hingga fitur CRUD
-                                penuh dirilis, sementara Pilar dan Dana OSIS
-                                menyusul pada tahap berikutnya.
+                                Anggota, Berita, Galeri, dan Pilar aktif
+                                sekarang. Modul lainnya menampilkan pratinjau
+                                hingga fitur CRUD penuh dirilis, sementara Dana
+                                OSIS menyusul pada tahap berikutnya.
                             </p>
                         </div>
                         <p className="mt-5 rounded-2xl bg-white/5 px-4 py-3 text-[11px] text-slate-300">

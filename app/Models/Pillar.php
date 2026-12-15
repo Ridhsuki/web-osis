@@ -27,6 +27,10 @@ class Pillar extends Model
     /** @use HasFactory<PillarFactory> */
     use HasFactory, ManagesImageFiles;
 
+    public const int MAX_TITLE_LENGTH = 191;
+
+    public const int MAX_DESCRIPTION_LENGTH = 5000;
+
     /**
      * Get the attributes that should be cast.
      *
