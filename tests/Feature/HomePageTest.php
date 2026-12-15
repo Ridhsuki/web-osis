@@ -23,6 +23,8 @@ test('home route renders the beranda inertia page with the documented props', fu
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('home')
+            ->where('name', 'OSIS SMP Baitul Quran Yogyakarta')
+            ->where('auth.user', null)
             ->has('media.hero')
             ->has('media.banner')
             ->has('statistics')
@@ -92,6 +94,71 @@ test('home page falls back to the local placeholder when slots are empty or medi
 
     expect($response->getContent())
         ->not->toContain('osis/homepage/missing.jpg');
+
+    $bannerMedia = HomepageMedia::factory()->banner()->create([
+        'title' => 'Banner File Hilang',
+        'image_path' => 'osis/homepage/missing-banner.jpg',
+    ]);
+    app(ActivateMediaSlot::class)->handle(HomepagePosition::Banner, $bannerMedia);
+
+    $bannerResponse = $this->get(route('home'))->assertOk();
+
+    $bannerResponse->assertInertia(fn (Assert $page) => $page
+        ->where('media.banner.title', 'Banner File Hilang')
+        ->where('media.banner.image_url', $placeholder)
+        ->where('media.banner.is_placeholder', true),
+    );
+
+    expect($bannerResponse->getContent())
+        ->not->toContain('osis/homepage/missing-banner.jpg');
+});
+
+test('home page allows one media record in both slots and falls back when active media is deleted', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('osis/homepage/shared.jpg', 'shared-image-bytes');
+
+    $shared = HomepageMedia::factory()->hero()->create([
+        'title' => 'Media Bersama Beranda',
+        'image_path' => 'osis/homepage/shared.jpg',
+    ]);
+    $banner = HomepageMedia::factory()->banner()->create([
+        'title' => 'Banner Pengganti',
+        'image_path' => 'osis/homepage/banner.jpg',
+    ]);
+    Storage::disk('public')->put('osis/homepage/banner.jpg', 'banner-image-bytes');
+
+    $activate = app(ActivateMediaSlot::class);
+    $activate->handle(HomepagePosition::Hero, $shared);
+    $activate->handle(HomepagePosition::Banner, $shared);
+
+    $sharedUrl = Storage::disk('public')->url('osis/homepage/shared.jpg');
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('media.hero.title', 'Media Bersama Beranda')
+            ->where('media.hero.image_url', $sharedUrl)
+            ->where('media.hero.is_placeholder', false)
+            ->where('media.banner.title', 'Media Bersama Beranda')
+            ->where('media.banner.image_url', $sharedUrl)
+            ->where('media.banner.is_placeholder', false),
+        );
+
+    $activate->handle(HomepagePosition::Banner, $banner);
+    $shared->delete();
+
+    $placeholder = app(ResolveImageUrl::class)->placeholderUrl();
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('media.hero.title', null)
+            ->where('media.hero.image_url', $placeholder)
+            ->where('media.hero.is_placeholder', true)
+            ->where('media.banner.title', 'Banner Pengganti')
+            ->where('media.banner.image_url', Storage::disk('public')->url('osis/homepage/banner.jpg'))
+            ->where('media.banner.is_placeholder', false),
+        );
 });
 
 test('home page statistics reflect actual database counts', function () {
@@ -113,26 +180,41 @@ test('home page statistics reflect actual database counts', function () {
         );
 });
 
-test('home page returns pillars in sort order with stable id tie-breakers', function () {
-    $third = Pillar::factory()->create(['title' => 'Pilar Ketiga', 'sort_order' => 3]);
-    $first = Pillar::factory()->create(['title' => 'Pilar Pertama', 'sort_order' => 1]);
-    $second = Pillar::factory()->create(['title' => 'Pilar Kedua', 'sort_order' => 2]);
-    $firstTieBreaker = Pillar::factory()->create(['title' => 'Pilar Pertama B', 'sort_order' => 1]);
+test('home page returns pillars in sort order with stable id tie-breakers and safe avatar urls', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('osis/pillars/pilar-1.jpg', 'pillar-image-bytes');
 
-    $this->get(route('home'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->has('pillars', 4)
-            ->where('pillars.0.id', $first->id)
-            ->where('pillars.1.id', $firstTieBreaker->id)
-            ->where('pillars.2.id', $second->id)
-            ->where('pillars.3.id', $third->id)
-            ->where('pillars.0.title', 'Pilar Pertama')
-            ->has('pillars.0', fn (Assert $pillar) => $pillar
-                ->hasAll(['id', 'title', 'description', 'avatar_url'])
-                ->etc(),
-            ),
-        );
+    $placeholder = app(ResolveImageUrl::class)->placeholderUrl();
+
+    $third = Pillar::factory()->create(['title' => 'Pilar Ketiga', 'sort_order' => 3, 'avatar_path' => null]);
+    $first = Pillar::factory()->create(['title' => 'Pilar Pertama', 'sort_order' => 1, 'avatar_path' => 'osis/pillars/pilar-1.jpg']);
+    $second = Pillar::factory()->create(['title' => 'Pilar Kedua', 'sort_order' => 2, 'avatar_path' => 'osis/pillars/missing.jpg']);
+    $firstTieBreaker = Pillar::factory()->create(['title' => 'Pilar Pertama B', 'sort_order' => 1, 'avatar_path' => null]);
+
+    $response = $this->get(route('home'))->assertOk();
+
+    $response->assertInertia(fn (Assert $page) => $page
+        ->has('pillars', 4)
+        ->where('pillars.0.id', $first->id)
+        ->where('pillars.0.avatar_url', Storage::disk('public')->url('osis/pillars/pilar-1.jpg'))
+        ->where('pillars.1.id', $firstTieBreaker->id)
+        ->where('pillars.1.avatar_url', $placeholder)
+        ->where('pillars.2.id', $second->id)
+        ->where('pillars.2.avatar_url', $placeholder)
+        ->where('pillars.3.id', $third->id)
+        ->where('pillars.0.title', 'Pilar Pertama')
+        ->has('pillars.0', fn (Assert $pillar) => $pillar
+            ->hasAll(['id', 'title', 'description', 'avatar_url'])
+            ->missing('avatar_path')
+            ->missing('sort_order')
+            ->missing('created_at')
+            ->missing('updated_at'),
+        ),
+    );
+
+    expect($response->getContent())
+        ->not->toContain('avatar_path')
+        ->not->toContain('osis/pillars/missing.jpg');
 });
 
 test('home page returns divisions in approved order with database-side member counts', function () {
@@ -248,10 +330,10 @@ test('home page returns the latest three news articles newest first', function (
         );
 });
 
-test('home page returns the latest four gallery items newest first', function () {
-    $baseDate = CarbonImmutable::parse('2026-02-01');
+test('home page returns the latest four gallery items newest first with id tie-breakers', function () {
+    $baseDate = CarbonImmutable::parse('2026-02-01 08:00:00');
 
-    $items = collect(range(0, 4))->map(function (int $offset) use ($baseDate): GalleryItem {
+    $items = collect(range(0, 3))->map(function (int $offset) use ($baseDate): GalleryItem {
         $item = GalleryItem::factory()->create(['title' => 'Galeri '.$offset]);
         $item->forceFill([
             'created_at' => $baseDate->addDays($offset),
@@ -261,18 +343,32 @@ test('home page returns the latest four gallery items newest first', function ()
         return $item;
     });
 
+    $tiedEarlier = GalleryItem::factory()->create(['title' => 'Galeri Terbaru A']);
+    $tiedEarlier->forceFill([
+        'created_at' => $baseDate->addDays(4),
+        'updated_at' => $baseDate->addDays(4),
+    ])->saveQuietly();
+
+    $tiedLater = GalleryItem::factory()->create(['title' => 'Galeri Terbaru B']);
+    $tiedLater->forceFill([
+        'created_at' => $baseDate->addDays(4),
+        'updated_at' => $baseDate->addDays(4),
+    ])->saveQuietly();
+
     $this->get(route('home'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->has('latestGallery', 4)
-            ->where('latestGallery.0.id', $items[4]->id)
-            ->where('latestGallery.0.title', 'Galeri 4')
-            ->where('latestGallery.1.title', 'Galeri 3')
-            ->where('latestGallery.2.title', 'Galeri 2')
-            ->where('latestGallery.3.title', 'Galeri 1')
+            ->where('latestGallery.0.id', $tiedLater->id)
+            ->where('latestGallery.0.title', 'Galeri Terbaru B')
+            ->where('latestGallery.1.id', $tiedEarlier->id)
+            ->where('latestGallery.2.id', $items[3]->id)
+            ->where('latestGallery.3.id', $items[2]->id)
             ->has('latestGallery.0', fn (Assert $item) => $item
                 ->hasAll(['id', 'title', 'description', 'image_url'])
-                ->etc(),
+                ->missing('image_path')
+                ->missing('created_at')
+                ->missing('updated_at'),
             ),
         );
 });
@@ -309,7 +405,9 @@ test('home page ships Indonesian empty states for every list section', function 
         ->toContain('/berita/${article.slug}');
 });
 
-test('home page does not expose finance transactions or administrator information', function () {
+test('home page does not expose finance transactions, raw storage paths, or administrator information', function () {
+    Storage::fake('public');
+
     FinanceTransaction::factory()->create([
         'description' => 'Rahasia transaksi kas OSIS',
         'amount' => 987654321,
@@ -321,12 +419,36 @@ test('home page does not expose finance transactions or administrator informatio
         'email' => 'admin.rahasia@example.test',
     ]);
 
+    $division = Division::factory()->create();
+    Member::factory()->create([
+        'division_id' => $division->id,
+        'photo_path' => 'osis/members/rahasia-member.jpg',
+    ]);
+    NewsArticle::factory()->create([
+        'image_path' => 'osis/news/rahasia-news.jpg',
+    ]);
+    GalleryItem::factory()->create([
+        'image_path' => 'osis/gallery/rahasia-gallery.jpg',
+    ]);
+
     $response = $this->get(route('home'))->assertOk();
 
     $response->assertInertia(fn (Assert $page) => $page
         ->missing('finance')
         ->missing('financeTransactions')
         ->where('auth.user', null)
+        ->has('featuredMembers.0', fn (Assert $member) => $member
+            ->missing('photo_path')
+            ->etc(),
+        )
+        ->has('latestNews.0', fn (Assert $article) => $article
+            ->missing('image_path')
+            ->etc(),
+        )
+        ->has('latestGallery.0', fn (Assert $item) => $item
+            ->missing('image_path')
+            ->etc(),
+        )
         ->etc(),
     );
 
@@ -334,7 +456,13 @@ test('home page does not expose finance transactions or administrator informatio
         ->not->toContain('Rahasia transaksi kas OSIS')
         ->not->toContain('987654321')
         ->not->toContain('admin.rahasia')
-        ->not->toContain($administrator->email);
+        ->not->toContain($administrator->email)
+        ->not->toContain('photo_path')
+        ->not->toContain('image_path')
+        ->not->toContain('avatar_path')
+        ->not->toContain('osis/members/rahasia-member.jpg')
+        ->not->toContain('osis/news/rahasia-news.jpg')
+        ->not->toContain('osis/gallery/rahasia-gallery.jpg');
 });
 
 test('home page query count stays bounded as domain data grows', function () {

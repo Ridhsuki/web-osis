@@ -33,6 +33,7 @@ test('galeri route renders the gallery index inertia page with public layout and
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('gallery/index')
+            ->where('auth.user', null)
             ->has('items', 0)
             ->where('pagination.current_page', 1)
             ->where('pagination.last_page', 1)
@@ -41,6 +42,11 @@ test('galeri route renders the gallery index inertia page with public layout and
             ->where('pagination.from', null)
             ->where('pagination.to', null),
         );
+
+    expect(file_get_contents(resource_path('js/pages/gallery/index.tsx')))
+        ->toContain('Belum ada foto dokumentasi di galeri')
+        ->toContain('<GalleryLightbox')
+        ->toContain('items={items}');
 });
 
 test('galeri index orders items newest first with deterministic id tie-breakers and paginates 12 per page', function () {
@@ -229,6 +235,13 @@ test('galeri never leaks admin users or finance records and executes constant qu
     $response = $this->get('/galeri')->assertOk();
     $queries = DB::getQueryLog();
     DB::disableQueryLog();
+
+    $response->assertInertia(fn (Assert $page) => $page
+        ->missing('finance')
+        ->missing('financeTransactions')
+        ->where('auth.user', null)
+        ->etc(),
+    );
 
     $content = $response->getContent();
 

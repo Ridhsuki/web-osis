@@ -31,7 +31,9 @@ test('divisi route renders the divisions inertia page with the documented props'
             ->has('divisions', 1)
             ->has('divisions.0', fn (Assert $division) => $division
                 ->hasAll(['id', 'name', 'sort_order', 'members'])
-                ->etc(),
+                ->missing('name_key')
+                ->missing('created_at')
+                ->missing('updated_at'),
             )
             ->where('divisions.0.id', $division->id)
             ->where('divisions.0.name', 'Divisi Keagamaan')
@@ -50,7 +52,9 @@ test('divisi route renders the divisions inertia page with the documented props'
                     'division_name',
                     'registered_at_label',
                 ])
-                ->etc(),
+                ->missing('photo_path')
+                ->missing('created_at')
+                ->missing('updated_at'),
             ),
         );
 });
@@ -128,18 +132,35 @@ test('members are grouped under the correct division and ordered by id', functio
         );
 });
 
-test('division without members exposes an empty collection and an Indonesian empty state', function () {
-    $division = Division::factory()->create([
-        'name' => 'Divisi Tanpa Anggota',
+test('division without members exposes an empty collection alongside populated divisions and an Indonesian empty state', function () {
+    $populatedBefore = Division::factory()->create([
+        'name' => 'Divisi Sebelumnya',
         'sort_order' => 1,
     ]);
+    $emptyDivision = Division::factory()->create([
+        'name' => 'Divisi Tanpa Anggota',
+        'sort_order' => 2,
+    ]);
+    $populatedAfter = Division::factory()->create([
+        'name' => 'Divisi Berikutnya',
+        'sort_order' => 3,
+    ]);
+
+    $firstMember = Member::factory()->create(['division_id' => $populatedBefore->id]);
+    $lastMember = Member::factory()->create(['division_id' => $populatedAfter->id]);
 
     $this->get('/divisi')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->has('divisions', 1)
-            ->where('divisions.0.id', $division->id)
-            ->has('divisions.0.members', 0),
+            ->has('divisions', 3)
+            ->where('divisions.0.id', $populatedBefore->id)
+            ->has('divisions.0.members', 1)
+            ->where('divisions.0.members.0.id', $firstMember->id)
+            ->where('divisions.1.id', $emptyDivision->id)
+            ->has('divisions.1.members', 0)
+            ->where('divisions.2.id', $populatedAfter->id)
+            ->has('divisions.2.members', 1)
+            ->where('divisions.2.members.0.id', $lastMember->id),
         );
 
     expect(file_get_contents(resource_path('js/pages/divisions.tsx')))

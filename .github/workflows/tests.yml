@@ -141,7 +141,7 @@ jobs:
 
     env:
       DB_CONNECTION: sqlite
-      DB_DATABASE: ':memory:'
+      DB_FOREIGN_KEYS: 'true'
 
     steps:
       - name: Checkout code
@@ -180,6 +180,18 @@ jobs:
 
       - name: Verify Vite manifest
         run: test -f public/build/manifest.json
+
+      - name: Prepare SQLite database
+        run: |
+          sqlite_path="${RUNNER_TEMP}/web_osis_test.sqlite"
+          mkdir -p "$(dirname "$sqlite_path")"
+          : > "$sqlite_path"
+          chmod u+rw "$sqlite_path"
+          test -w "$sqlite_path"
+          echo "DB_DATABASE=${sqlite_path}" >> "$GITHUB_ENV"
+
+      - name: Run migrations
+        run: php artisan migrate --force
 
       - name: Run test suite
         run: php artisan test --compact

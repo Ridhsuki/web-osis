@@ -157,14 +157,35 @@ test('berita detail resolves by slug, returns full payload, and returns 404 for 
         'published_date' => '2026-03-14',
     ]);
 
+    $missingFileArticle = NewsArticle::factory()->create([
+        'title' => 'Artikel Berkas Hilang',
+        'slug' => 'artikel-berkas-hilang',
+        'image_path' => 'osis/news/hilang.jpg',
+        'published_date' => '2026-03-13',
+    ]);
+
     $placeholder = app(ResolveImageUrl::class)->placeholderUrl();
 
     expect(route('news.show', $article, false))->toBe('/berita/pelantikan-pengurus-osis');
+
+    $this->get('/berita')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('news/index')
+            ->has('articles', 3)
+            ->where('articles.0.id', $article->id)
+            ->where('articles.0.image_url', Storage::disk('public')->url('osis/news/pelantikan.jpg'))
+            ->where('articles.1.id', $missingImageArticle->id)
+            ->where('articles.1.image_url', $placeholder)
+            ->where('articles.2.id', $missingFileArticle->id)
+            ->where('articles.2.image_url', $placeholder),
+        );
 
     $this->get('/berita/pelantikan-pengurus-osis')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('news/show')
+            ->where('auth.user', null)
             ->where('article.id', $article->id)
             ->where('article.title', 'Pelantikan Pengurus OSIS')
             ->where('article.slug', 'pelantikan-pengurus-osis')
@@ -173,7 +194,9 @@ test('berita detail resolves by slug, returns full payload, and returns 404 for 
             ->where('article.image_url', Storage::disk('public')->url('osis/news/pelantikan.jpg'))
             ->has('article', fn (Assert $item) => $item
                 ->hasAll(['id', 'title', 'slug', 'content', 'published_date', 'image_url'])
-                ->missing('image_path'),
+                ->missing('image_path')
+                ->missing('created_at')
+                ->missing('updated_at'),
             ),
         );
 
@@ -188,6 +211,14 @@ test('berita detail resolves by slug, returns full payload, and returns 404 for 
         ->assertInertia(fn (Assert $page) => $page
             ->where('article.image_url', $placeholder),
         );
+
+    $missingFileResponse = $this->get('/berita/'.$missingFileArticle->slug)->assertOk();
+    $missingFileResponse->assertInertia(fn (Assert $page) => $page
+        ->where('article.image_url', $placeholder)
+        ->where('relatedArticles.0.image_url', Storage::disk('public')->url('osis/news/pelantikan.jpg'))
+        ->where('relatedArticles.1.image_url', $placeholder),
+    );
+    expect($missingFileResponse->getContent())->not->toContain('osis/news/hilang.jpg');
 
     $this->get('/berita/'.$article->id)->assertNotFound();
     $this->get('/berita/artikel-yang-tidak-ada')->assertNotFound();
@@ -220,7 +251,9 @@ test('berita detail selects up to two newest other articles without duplicates',
             ->has('relatedArticles.0', fn (Assert $related) => $related
                 ->hasAll(['id', 'title', 'slug', 'excerpt', 'published_date', 'image_url'])
                 ->missing('content')
-                ->missing('image_path'),
+                ->missing('image_path')
+                ->missing('created_at')
+                ->missing('updated_at'),
             ),
         );
 
