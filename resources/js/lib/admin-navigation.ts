@@ -33,12 +33,9 @@ export type AdminNavigationItem = {
 /**
  * Canonical admin navigation approved in issue #32, in prototype order.
  *
- * Modules linked from dashboard quick actions (`Beranda Media`, `Divisi`,
- * `Anggota`, `Berita`, and `Galeri`) resolve to their authenticated module
- * routes (`Pilar`, `Divisi`, `Anggota`, `Berita`, and `Galeri` are live CRUD
- * pages; `Beranda Media` renders a landing placeholder until issue #38 ships).
- * `Dana OSIS` remains `null` until issue #39 registers its routes, so the shell
- * never renders a dead link.
+ * `Beranda Media`, `Pilar`, `Divisi`, `Anggota`, `Berita`, and `Galeri`
+ * resolve to their authenticated live CRUD pages. `Dana OSIS` remains `null`
+ * until issue #39 registers its routes, so the shell never renders a dead link.
  */
 export const adminNavigation: AdminNavigationItem[] = [
     {

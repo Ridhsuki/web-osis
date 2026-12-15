@@ -80,7 +80,7 @@ test('each quick action destination maps to a registered authenticated admin rou
         'membersIndex.url()' => ['name' => 'admin.members.index', 'uri' => 'admin/anggota', 'component' => 'admin/members/index', 'key' => null],
         'newsIndex.url()' => ['name' => 'admin.news.index', 'uri' => 'admin/berita', 'component' => 'admin/news/index', 'key' => null],
         'galleryIndex.url()' => ['name' => 'admin.gallery.index', 'uri' => 'admin/galeri', 'component' => 'admin/gallery/index', 'key' => null],
-        'homepageMediaIndex.url()' => ['name' => 'admin.homepage-media.index', 'uri' => 'admin/beranda-media', 'component' => 'admin/module-placeholder', 'key' => 'homepage-media'],
+        'homepageMediaIndex.url()' => ['name' => 'admin.homepage-media.index', 'uri' => 'admin/beranda-media', 'component' => 'admin/homepage-media/index', 'key' => null],
     ];
 
     $navigationSource = file_get_contents(resource_path('js/lib/admin-navigation.ts'));

@@ -134,7 +134,11 @@ for the Dana OSIS admin feature (Issue #39).
   middleware. All admin routes must remain inside this authenticated group.
 - **Registered routes**:
     - `GET /admin` (`admin.dashboard`) → `App\Http\Controllers\Admin\DashboardController@index`
-    - `GET /admin/beranda-media` (`admin.homepage-media.index`) → `App\Http\Controllers\Admin\ModulePlaceholderController`
+    - `GET /admin/beranda-media` (`admin.homepage-media.index`) → `App\Http\Controllers\Admin\HomepageMediaController@index`
+    - `POST /admin/beranda-media` (`admin.homepage-media.store`) → `App\Http\Controllers\Admin\HomepageMediaController@store`
+    - `PUT|PATCH /admin/beranda-media/{homepageMedia}` (`admin.homepage-media.update`) → `App\Http\Controllers\Admin\HomepageMediaController@update`
+    - `DELETE /admin/beranda-media/{homepageMedia}` (`admin.homepage-media.destroy`) → `App\Http\Controllers\Admin\HomepageMediaController@destroy`
+    - `POST /admin/beranda-media/{homepageMedia}/aktifkan` (`admin.homepage-media.activate`) → `App\Http\Controllers\Admin\HomepageMediaController@activate`
     - `GET /admin/pilar` (`admin.pillars.index`) → `App\Http\Controllers\Admin\PillarController@index`
     - `POST /admin/pilar` (`admin.pillars.store`) → `App\Http\Controllers\Admin\PillarController@store`
     - `PUT|PATCH /admin/pilar/{pillar}` (`admin.pillars.update`) → `App\Http\Controllers\Admin\PillarController@update`
@@ -213,13 +217,9 @@ for the Dana OSIS admin feature (Issue #39).
       registered routes: `Tambah Divisi Baru` (`admin.divisions.index`), `Tambah Anggota Baru`
       (`admin.members.index`), `Publikasikan Berita` (`admin.news.index`), `Unggah Galeri`
       (`admin.gallery.index`), and `Ganti Foto Hero & Banner Beranda` (`admin.homepage-media.index`).
-    - Divisi, Anggota, Berita, Galeri, and Pilar now resolve to live CRUD pages. Until its
-      CRUD issue ships, `Ganti Foto Hero & Banner Beranda` is served by the single
-      reusable `App\Http\Controllers\Admin\ModulePlaceholderController` and
-      `resources/js/pages/admin/module-placeholder.tsx`, which inform the administrator
-      that the module is not yet available without exposing forms or mutations.
-    - Full CRUD functionality remains scheduled for future issues: Beranda Media (#38)
-      and Dana OSIS (#39).
+    - Beranda Media, Pilar, Divisi, Anggota, Berita, and Galeri now resolve to live
+      CRUD pages.
+    - Full CRUD functionality for Dana OSIS remains scheduled for Issue #39.
 
 ## Admin shell and dashboard
 
@@ -272,13 +272,9 @@ for the Dana OSIS admin feature (Issue #39).
       registered routes: `Tambah Divisi Baru` (`admin.divisions.index`), `Tambah Anggota Baru`
       (`admin.members.index`), `Publikasikan Berita` (`admin.news.index`), `Unggah Galeri`
       (`admin.gallery.index`), and `Ganti Foto Hero & Banner Beranda` (`admin.homepage-media.index`).
-    - Divisi, Anggota, Berita, Galeri, and Pilar resolve to live CRUD pages. Until its CRUD
-      issue ships, `Ganti Foto Hero & Banner Beranda` is served by the single reusable
-      `App\Http\Controllers\Admin\ModulePlaceholderController` and
-      `resources/js/pages/admin/module-placeholder.tsx`, which inform the administrator
-      that the module is not yet available without exposing forms or mutations.
-    - Full CRUD functionality for remaining modules remains scheduled for future
-      issues: Beranda Media (#38) and Dana OSIS (#39).
+    - Beranda Media, Pilar, Divisi, Anggota, Berita, and Galeri resolve to live
+      CRUD pages.
+    - Full CRUD functionality for Dana OSIS remains scheduled for Issue #39.
 
 ## Admin Divisi CRUD
 
@@ -544,6 +540,65 @@ Authenticated administrators manage organizational pillars under `/admin/pilar`:
   `avatar_url`, so new pillars, edited text/order, uploaded icons, copied member
   icons, and deletions appear immediately on public Beranda while missing icons keep
   the shared placeholder fallback.
+
+## Admin Beranda Media
+
+Authenticated administrators manage the homepage media library and Hero/Banner slot assignments under `/admin/beranda-media` (built on the Issue #22 slot foundation):
+
+- **Routes & controller**: `GET /admin/beranda-media` (`admin.homepage-media.index`),
+  `POST /admin/beranda-media` (`admin.homepage-media.store`),
+  `PUT|PATCH /admin/beranda-media/{homepageMedia}` (`admin.homepage-media.update`),
+  `DELETE /admin/beranda-media/{homepageMedia}` (`admin.homepage-media.destroy`), and
+  `POST /admin/beranda-media/{homepageMedia}/aktifkan` (`admin.homepage-media.activate`)
+  are served by `App\Http\Controllers\Admin\HomepageMediaController`, backed by
+  `StoreHomepageMediaRequest`, `UpdateHomepageMediaRequest` (sharing
+  `App\Concerns\HomepageMediaValidationRules`), and `ActivateHomepageMediaRequest`.
+  Route model binding uses the numeric primary key.
+- **Admin index & slot previews**: `index` renders `admin/homepage-media/index`
+  (`resources/js/pages/admin/homepage-media/index.tsx`), eager-loading both
+  `HomepageSlot` records (`hero`, `banner`) with their active `HomepageMedia`,
+  paginating the media library at `12` items per page (`created_at DESC, id DESC`,
+  redirecting out-of-range pages to the last valid page), and exposing `galleryItems`
+  (`id`, `title`, `image_url` only) limited to Gallery items whose managed
+  `osis/gallery/...` image exists on the public disk. Raw `image_path` values never
+  reach the browser.
+- **Validation**:
+    - `title`: trimmed, `required`, `string`, `max:255` (`HomepageMedia::MAX_TITLE_LENGTH`).
+    - `position`: trimmed, `required`, valid `App\Enums\HomepagePosition` (`hero` or `banner`).
+    - `image_path`: validated with `App\Rules\ImageUploadRules::optional()` (`jpg`,
+      `jpeg`, `png`, `webp`, max 5 MB / `5120` KB, dimensions `1x1`–`8192x8192`;
+      rejecting SVG, spoofed MIME types/extensions, invalid bytes, external URLs,
+      base64 data URIs, and manual path strings).
+    - `source_gallery_item_id`: optional `GalleryItem` ID validated with
+      `exists:gallery_items,id` plus server-side verification that the item owns an
+      existing managed file under `MediaDirectory::Gallery`.
+    - Create requires exactly one image source (upload or gallery selection); update
+      retains the existing image when neither source is supplied. Submitting both
+      upload and `source_gallery_item_id` is rejected with an Indonesian validation
+      error on `source_gallery_item_id`.
+- **Gallery import/copy & file independence**:
+    - New uploads use `App\Actions\Media\StoreImage` under `osis/homepage/{uuid}.{ext}`
+      (`MediaDirectory::Homepage`).
+    - Gallery imports copy the trusted `GalleryItem.image_path` via
+      `App\Actions\Media\CopyImage` from `MediaDirectory::Gallery` into a new unique
+      file under `MediaDirectory::Homepage`, never sharing `image_path` with `GalleryItem`.
+    - Deleting or replacing the source gallery image does not affect the copied homepage
+      media file, and deleting or replacing the homepage media item never deletes the
+      source gallery file.
+    - All mutations run inside `DB::transaction()` with rollback cleanup on `StoreImage` /
+      `CopyImage` and `imageCommitted` protection on `update` so after-commit cleanup
+      failures never delete newly committed files.
+- **Slot activation & deletion fallback**:
+    - `activate` validates `slot` against `HomepagePosition` and delegates to
+      `App\Actions\Homepage\ActivateMediaSlot::handle()`. One `HomepageMedia` record
+      can occupy Hero, Banner, or both slots simultaneously, and updating one slot
+      preserves the other.
+    - Deleting a `HomepageMedia` record inside `DB::transaction()` relies on the
+      `homepage_slots.homepage_media_id` `nullOnDelete()` constraint to clear any
+      referencing slot(s) while preserving both `homepage_slots` rows, after which
+      `ManagesImageFiles` removes unreferenced files after commit and
+      `ResolveActiveHomepageMedia` returns `/images/image-placeholder.svg` for
+      cleared slots on public Beranda (`HomeController`).
 
 ## Administrator account settings
 

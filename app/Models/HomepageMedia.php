@@ -30,6 +30,8 @@ class HomepageMedia extends Model
     /** @use HasFactory<HomepageMediaFactory> */
     use HasFactory, ManagesImageFiles;
 
+    public const int MAX_TITLE_LENGTH = 255;
+
     /**
      * Get the attributes that should be cast.
      *

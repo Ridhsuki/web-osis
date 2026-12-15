@@ -7,7 +7,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 dataset('adminRoutes', [
     'admin dashboard' => ['GET', 'admin.dashboard', 'admin', 'admin/dashboard'],
-    'admin homepage media' => ['GET', 'admin.homepage-media.index', 'admin/beranda-media', 'admin/module-placeholder'],
+    'admin homepage media' => ['GET', 'admin.homepage-media.index', 'admin/beranda-media', 'admin/homepage-media/index'],
     'admin pillars' => ['GET', 'admin.pillars.index', 'admin/pilar', 'admin/pillars/index'],
     'admin divisions' => ['GET', 'admin.divisions.index', 'admin/divisi', 'admin/divisions/index'],
     'admin members' => ['GET', 'admin.members.index', 'admin/anggota', 'admin/members/index'],
@@ -54,6 +54,10 @@ test('every admin route has auth middleware, admin prefixing, and no verified mi
         ->toBe([
             'admin.dashboard',
             'admin.homepage-media.index',
+            'admin.homepage-media.store',
+            'admin.homepage-media.update',
+            'admin.homepage-media.destroy',
+            'admin.homepage-media.activate',
             'admin.pillars.index',
             'admin.pillars.store',
             'admin.pillars.update',
@@ -79,6 +83,10 @@ test('every admin route has auth middleware, admin prefixing, and no verified mi
     $expectedMethods = [
         'admin.dashboard' => ['GET', 'HEAD'],
         'admin.homepage-media.index' => ['GET', 'HEAD'],
+        'admin.homepage-media.store' => ['POST'],
+        'admin.homepage-media.update' => ['PUT', 'PATCH'],
+        'admin.homepage-media.destroy' => ['DELETE'],
+        'admin.homepage-media.activate' => ['POST'],
         'admin.pillars.index' => ['GET', 'HEAD'],
         'admin.pillars.store' => ['POST'],
         'admin.pillars.update' => ['PUT', 'PATCH'],

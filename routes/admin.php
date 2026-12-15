@@ -3,15 +3,19 @@
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DivisionController;
 use App\Http\Controllers\Admin\GalleryItemController;
+use App\Http\Controllers\Admin\HomepageMediaController;
 use App\Http\Controllers\Admin\MemberController;
-use App\Http\Controllers\Admin\ModulePlaceholderController;
 use App\Http\Controllers\Admin\NewsArticleController;
 use App\Http\Controllers\Admin\PillarController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
-Route::get('/beranda-media', ModulePlaceholderController::class)->name('homepage-media.index');
+Route::get('/beranda-media', [HomepageMediaController::class, 'index'])->name('homepage-media.index');
+Route::post('/beranda-media', [HomepageMediaController::class, 'store'])->name('homepage-media.store');
+Route::match(['put', 'patch'], '/beranda-media/{homepageMedia}', [HomepageMediaController::class, 'update'])->name('homepage-media.update');
+Route::delete('/beranda-media/{homepageMedia}', [HomepageMediaController::class, 'destroy'])->name('homepage-media.destroy');
+Route::post('/beranda-media/{homepageMedia}/aktifkan', [HomepageMediaController::class, 'activate'])->name('homepage-media.activate');
 Route::get('/pilar', [PillarController::class, 'index'])->name('pillars.index');
 Route::post('/pilar', [PillarController::class, 'store'])->name('pillars.store');
 Route::match(['put', 'patch'], '/pilar/{pillar}', [PillarController::class, 'update'])->name('pillars.update');
