@@ -304,6 +304,24 @@ test('search index builder executes a single query regardless of dataset size', 
         ->and($largeQueries)->toBe(1);
 });
 
+test('division search links target the division page that renders the anchor section', function () {
+    $divisions = collect(range(1, 7))->map(
+        fn (int $sortOrder): Division => Division::factory()->create([
+            'name' => sprintf('Divisi Halaman %d', $sortOrder),
+            'sort_order' => $sortOrder,
+        ]),
+    );
+
+    $index = app(BuildPublicSearchIndex::class)->handle();
+
+    expect($index['divisions'][0]['url'])
+        ->toBe('/divisi#divisi-'.$divisions[0]->id)
+        ->and($index['divisions'][5]['url'])
+        ->toBe('/divisi#divisi-'.$divisions[5]->id)
+        ->and($index['divisions'][6]['url'])
+        ->toBe('/divisi?page=2#divisi-'.$divisions[6]->id);
+});
+
 test('navbar search, full-text matching helper, result rendering, and division anchors keep required contracts', function () {
     $navbar = file_get_contents(resource_path('js/components/public-navbar.tsx'));
     $results = file_get_contents(resource_path('js/components/public-search-results.tsx'));

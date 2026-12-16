@@ -6,15 +6,21 @@ use App\Models\Division;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DivisionController extends Controller
 {
     /**
+     * Number of ordered division sections rendered per public page.
+     */
+    public const int PER_PAGE = 6;
+
+    /**
      * Render the public Divisi page grouped by the approved division order.
      */
-    public function __invoke(): Response
+    public function __invoke(): Response|RedirectResponse
     {
         $divisions = Division::query()
             ->with(['members' => function (HasMany $query): void {
@@ -32,10 +38,21 @@ class DivisionController extends Controller
             }])
             ->orderBy('sort_order')
             ->orderBy('id')
-            ->get(['id', 'name', 'sort_order']);
+            ->paginate(self::PER_PAGE, ['id', 'name', 'sort_order']);
+
+        if ($divisions->currentPage() > $divisions->lastPage()) {
+            return redirect()->route(
+                'divisions.index',
+                $divisions->lastPage() > 1 ? ['page' => $divisions->lastPage()] : [],
+            );
+        }
+
+        $links = $divisions->linkCollection()->values();
+        $lastLinkIndex = $links->count() - 1;
 
         return Inertia::render('divisions', [
             'divisions' => $divisions
+                ->getCollection()
                 ->map(fn (Division $division): array => [
                     'id' => $division->id,
                     'name' => $division->name,
@@ -55,6 +72,25 @@ class DivisionController extends Controller
                         ->all(),
                 ])
                 ->all(),
+            'pagination' => [
+                'current_page' => $divisions->currentPage(),
+                'last_page' => $divisions->lastPage(),
+                'per_page' => $divisions->perPage(),
+                'total' => $divisions->total(),
+                'from' => $divisions->firstItem(),
+                'to' => $divisions->lastItem(),
+                'links' => $links
+                    ->map(fn (array $link, int $index): array => [
+                        'label' => match ($index) {
+                            0 => 'Sebelumnya',
+                            $lastLinkIndex => 'Berikutnya',
+                            default => (string) $link['label'],
+                        },
+                        'url' => $link['url'],
+                        'active' => (bool) $link['active'],
+                    ])
+                    ->all(),
+            ],
         ]);
     }
 
