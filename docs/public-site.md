@@ -136,24 +136,33 @@ Ordering is deterministic and matches the prototype:
   order. The member query selects only `id`, `division_id`, `name`, `gender`,
   `photo_path`, `vision_mission`, and `created_at`.
 
+The division list paginates at 6 divisions per page through the `page` query
+parameter. Members are eager loaded only for the divisions on the current page. A
+`page` value beyond the last page redirects to the final page, matching the Anggota,
+Berita, and Galeri behavior.
+
 The page payload is an explicit array:
 
-| Prop        | Shape                                                                                                                                                                  |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `divisions` | `{ id, name, sort_order, members }[]`, each member as `{ id, division_id, name, gender, gender_label, photo_url, vision_mission, division_name, registered_at_label }` |
+| Prop         | Shape                                                                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `divisions`  | `{ id, name, sort_order, members }[]`, each member as `{ id, division_id, name, gender, gender_label, photo_url, vision_mission, division_name, registered_at_label }` |
+| `pagination` | `{ current_page, last_page, per_page, total, from, to, links }` where links are `{ label, url, active }`                                                               |
 
 `gender` is the enum backing value (`male` or `female`) and `gender_label` is the
 Indonesian display label (`Ikhwan` or `Akhwat`). `photo_url` uses the public
 `Member::photo_url` accessor, so absent or missing files fall back to
 `/images/image-placeholder.svg`. The payload never includes `photo_path`, finance
-transactions, or administrator data. Members are eager loaded, so the query count
-stays constant as divisions and members grow.
+transactions, or administrator data. Members are eager loaded in one query, so the
+query count stays constant as divisions and members grow.
 
 Each division renders as a section with its `sort_order` marker, member count, and
 member cards. A division without members renders the Indonesian empty state
 "Belum ada anggota terdaftar pada divisi ini.", and an empty database renders
 "Belum ada data divisi yang ditambahkan.". `FadeUp` keeps the entrance animation
-reduced-motion aware.
+reduced-motion aware. Pagination controls render only when `last_page > 1`, use
+accessible Inertia links with `aria-current="page"`, and report the current page and
+total divisions. Each division still renders its complete roster; `/anggota` with
+the `division_id` filter is the paginated directory view for a single division.
 
 ### Reusable member components
 
@@ -410,11 +419,15 @@ separate search endpoint.
   (`vision_mission` for members, `content` for news) that is never rendered in
   search result items:
 
-| Group       | Fields                                                          | Navigation target          |
-| ----------- | --------------------------------------------------------------- | -------------------------- |
-| `divisions` | `id`, `name`, `url`                                             | `/divisi#divisi-{id}`      |
-| `members`   | `id`, `name`, `gender_label`, `photo_url`, `url`, `search_text` | `/anggota?q={member.name}` |
-| `news`      | `id`, `title`, `slug`, `url`, `search_text`                     | `/berita/{slug}`           |
+| Group       | Fields                                                          | Navigation target            |
+| ----------- | --------------------------------------------------------------- | ---------------------------- |
+| `divisions` | `id`, `name`, `url`                                             | `/divisi?page=N#divisi-{id}` |
+| `members`   | `id`, `name`, `gender_label`, `photo_url`, `url`, `search_text` | `/anggota?q={member.name}`   |
+| `news`      | `id`, `title`, `slug`, `url`, `search_text`                     | `/berita/{slug}`             |
+
+Division anchors are page-aware because the public Divisi page paginates at 6
+divisions per page. Divisions on the first page link to `/divisi#divisi-{id}`;
+later divisions link to `/divisi?page=N#divisi-{id}` using their ordered rank.
 
 `Divisions` (`resources/js/pages/divisions.tsx`) exposes `id="divisi-{id}"` with
 `scroll-mt-24` on each division section so hash links land cleanly below the sticky

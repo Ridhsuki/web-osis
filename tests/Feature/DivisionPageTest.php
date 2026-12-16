@@ -95,6 +95,68 @@ test('divisions are ordered by sort order with an id tie-breaker', function () {
         );
 });
 
+test('divisi page paginates ordered divisions without loading the whole list', function () {
+    $divisions = collect(range(1, 8))->map(
+        fn (int $sortOrder): Division => Division::factory()->create([
+            'name' => sprintf('Divisi Urutan %d', $sortOrder),
+            'sort_order' => $sortOrder,
+        ]),
+    );
+
+    $this->get('/divisi')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('divisions')
+            ->has('divisions', 6)
+            ->where('divisions.0.id', $divisions[0]->id)
+            ->where('divisions.5.id', $divisions[5]->id)
+            ->where('pagination.current_page', 1)
+            ->where('pagination.last_page', 2)
+            ->where('pagination.per_page', 6)
+            ->where('pagination.total', 8)
+            ->where('pagination.from', 1)
+            ->where('pagination.to', 6)
+            ->has('pagination.links', 4),
+        );
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    $this->get('/divisi?page=2')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('divisions')
+            ->has('divisions', 2)
+            ->where('divisions.0.id', $divisions[6]->id)
+            ->where('divisions.1.id', $divisions[7]->id)
+            ->where('pagination.current_page', 2)
+            ->where('pagination.last_page', 2)
+            ->where('pagination.from', 7)
+            ->where('pagination.to', 8),
+        );
+
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    $divisionSelect = collect($queries)
+        ->pluck('query')
+        ->first(fn (string $sql): bool => ! str_contains(strtolower($sql), 'count(*)')
+            && (str_contains(strtolower($sql), 'from "divisions"') || str_contains(strtolower($sql), 'from `divisions`')));
+
+    expect($divisionSelect)->not->toBeNull()
+        ->and(strtolower((string) $divisionSelect))->toContain('limit 6');
+});
+
+test('divisi page redirects an out-of-range page to the last valid page', function () {
+    Division::factory()->count(8)->create();
+
+    $this->get('/divisi?page=99')
+        ->assertRedirect(route('divisions.index', ['page' => 2]));
+
+    $this->get(route('divisions.index', ['page' => 99]))
+        ->assertRedirect('/divisi?page=2');
+});
+
 test('members are grouped under the correct division and ordered by id', function () {
     $firstDivision = Division::factory()->create([
         'name' => 'Divisi Pertama',
@@ -326,7 +388,9 @@ test('member card and detail modal keep the reusable accessible contracts', func
         ->toContain("import MemberDetailModal from '@/components/member-detail-modal';")
         ->toContain('variant="compact"')
         ->toContain('MemberDetailModal')
-        ->toContain('setSelectedMember');
+        ->toContain('setSelectedMember')
+        ->toContain('aria-label="Navigasi halaman divisi"')
+        ->toContain('pagination={pagination}');
 
     expect($card)
         ->toContain("type MemberCardVariant = 'compact' | 'grid'")
