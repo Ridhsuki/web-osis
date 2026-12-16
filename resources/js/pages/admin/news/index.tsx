@@ -9,7 +9,7 @@ import {
     Trash2,
 } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
     destroy,
     store,
@@ -42,6 +42,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useDialogReturnFocus } from '@/hooks/use-dialog-return-focus';
 import { createAdminRequestErrorHandlers } from '@/lib/admin-toast';
 import { formatIndonesianDate } from '@/lib/format-date';
 import { show as newsShow } from '@/routes/news';
@@ -93,6 +94,13 @@ export default function AdminNewsIndex({
         useState<AdminNewsArticle | null>(null);
     const [deletingArticle, setDeletingArticle] =
         useState<AdminNewsArticle | null>(null);
+    const createButtonRef = useRef<HTMLButtonElement | null>(null);
+    const formDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
+    const deleteDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
 
     const form = useForm<NewsFormData>({
         title: '',
@@ -104,7 +112,8 @@ export default function AdminNewsIndex({
 
     const deleteForm = useForm<Record<string, never>>({});
 
-    const openCreateModal = (): void => {
+    const openCreateModal = (trigger?: HTMLElement | null): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingArticle(null);
         form.setData({
             title: '',
@@ -117,7 +126,11 @@ export default function AdminNewsIndex({
         setFormModalOpen(true);
     };
 
-    const openEditModal = (article: AdminNewsArticle): void => {
+    const openEditModal = (
+        article: AdminNewsArticle,
+        trigger?: HTMLElement | null,
+    ): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingArticle(article);
         form.setData({
             title: article.title,
@@ -182,7 +195,11 @@ export default function AdminNewsIndex({
         });
     };
 
-    const openDeleteDialog = (article: AdminNewsArticle): void => {
+    const openDeleteDialog = (
+        article: AdminNewsArticle,
+        trigger?: HTMLElement | null,
+    ): void => {
+        deleteDialogFocus.captureTrigger(trigger);
         deleteForm.clearErrors();
         setDeletingArticle(article);
     };
@@ -259,7 +276,7 @@ export default function AdminNewsIndex({
                     target="_blank"
                     rel="noopener noreferrer"
                     title={`Buka /berita/${article.slug}`}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 transition hover:bg-brand-soft hover:text-brand"
+                    className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 transition hover:bg-brand-soft hover:text-brand"
                 >
                     <span className="truncate">{article.slug}</span>
                     <ExternalLink
@@ -285,7 +302,9 @@ export default function AdminNewsIndex({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => openEditModal(article)}
+                        onClick={(event) =>
+                            openEditModal(article, event.currentTarget)
+                        }
                         aria-label={`Ubah ${article.title}`}
                         className="rounded-full text-xs font-semibold text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
                     >
@@ -296,7 +315,9 @@ export default function AdminNewsIndex({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => openDeleteDialog(article)}
+                        onClick={(event) =>
+                            openDeleteDialog(article, event.currentTarget)
+                        }
                         aria-label={`Hapus ${article.title}`}
                         className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:ring-red-200"
                     >
@@ -329,8 +350,11 @@ export default function AdminNewsIndex({
                     </div>
 
                     <Button
+                        ref={createButtonRef}
                         type="button"
-                        onClick={openCreateModal}
+                        onClick={(event) =>
+                            openCreateModal(event.currentTarget)
+                        }
                         data-test="add-news-button"
                         className="h-auto w-full rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover focus-visible:ring-brand/40 sm:w-auto"
                     >
@@ -375,7 +399,9 @@ export default function AdminNewsIndex({
                             action={
                                 <Button
                                     type="button"
-                                    onClick={openCreateModal}
+                                    onClick={(event) =>
+                                        openCreateModal(event.currentTarget)
+                                    }
                                     className="h-auto rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:ring-brand/40"
                                 >
                                     <Plus
@@ -425,7 +451,7 @@ export default function AdminNewsIndex({
                                                 )}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="mt-1 inline-flex max-w-full items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-brand"
+                                                className="mt-1 inline-flex min-h-11 max-w-full items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-brand"
                                             >
                                                 <span className="truncate">
                                                     /berita/{article.slug}
@@ -449,8 +475,11 @@ export default function AdminNewsIndex({
                                             type="button"
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() =>
-                                                openEditModal(article)
+                                            onClick={(event) =>
+                                                openEditModal(
+                                                    article,
+                                                    event.currentTarget,
+                                                )
                                             }
                                             aria-label={`Ubah ${article.title}`}
                                             className="rounded-full text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
@@ -464,8 +493,11 @@ export default function AdminNewsIndex({
                                             type="button"
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() =>
-                                                openDeleteDialog(article)
+                                            onClick={(event) =>
+                                                openDeleteDialog(
+                                                    article,
+                                                    event.currentTarget,
+                                                )
                                             }
                                             aria-label={`Hapus ${article.title}`}
                                             className="rounded-full text-slate-600 hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-200"
@@ -507,6 +539,7 @@ export default function AdminNewsIndex({
             >
                 <DialogContent
                     showCloseButton={!form.processing}
+                    onCloseAutoFocus={formDialogFocus.onCloseAutoFocus}
                     onEscapeKeyDown={(event) => {
                         if (form.processing) {
                             event.preventDefault();
@@ -722,7 +755,7 @@ export default function AdminNewsIndex({
                                     'news-content-error',
                                     form.errors.content,
                                 )}
-                                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-slate-900 transition outline-none placeholder:text-slate-400 focus:border-brand focus:bg-white focus-visible:ring-3 focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
+                                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm text-slate-900 transition outline-none placeholder:text-slate-600 focus:border-brand focus:bg-white focus-visible:ring-3 focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
                             />
                             <InputError
                                 id="news-content-error"
@@ -777,6 +810,7 @@ export default function AdminNewsIndex({
                 processingLabel="Menghapus..."
                 processing={deleteForm.processing}
                 onConfirm={handleDeleteConfirm}
+                onCloseAutoFocus={deleteDialogFocus.onCloseAutoFocus}
                 confirmTestId="confirm-delete-news-button"
             />
         </>

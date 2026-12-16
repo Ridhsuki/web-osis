@@ -85,7 +85,7 @@ function FilterPill({
             onClick={onClick}
             aria-pressed={active}
             className={cn(
-                'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition outline-none focus-visible:ring-3 focus-visible:ring-brand/40 sm:px-4',
+                'inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 py-2 text-xs font-semibold transition outline-none focus-visible:ring-3 focus-visible:ring-brand/40 sm:px-4',
                 active
                     ? 'bg-brand text-white shadow-2xs'
                     : 'bg-white text-slate-600 hover:text-slate-900',
@@ -108,11 +108,14 @@ function DirectoryPagination({ pagination }: { pagination: MemberPagination }) {
         >
             {pagination.links.map((link, index) => {
                 if (link.url === null) {
+                    const isEllipsis = link.label.trim() === '...';
+
                     return (
                         <span
                             key={`${link.label}-${index}`}
-                            aria-hidden="true"
-                            className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-300 sm:px-4"
+                            aria-hidden={isEllipsis ? true : undefined}
+                            aria-disabled={!isEllipsis ? true : undefined}
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 select-none sm:px-4"
                         >
                             {link.label}
                         </span>
@@ -124,7 +127,7 @@ function DirectoryPagination({ pagination }: { pagination: MemberPagination }) {
                         <span
                             key={`${link.label}-${index}`}
                             aria-current="page"
-                            className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-2xs sm:px-4"
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-brand px-3 py-2 text-xs font-semibold text-white shadow-2xs sm:px-4"
                         >
                             {link.label}
                         </span>
@@ -136,7 +139,7 @@ function DirectoryPagination({ pagination }: { pagination: MemberPagination }) {
                         key={`${link.label}-${index}`}
                         href={link.url}
                         preserveScroll
-                        className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40 sm:px-4"
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40 sm:px-4"
                     >
                         {link.label}
                     </Link>
@@ -345,7 +348,7 @@ export default function Members({
                                 </label>
                                 <Search
                                     aria-hidden="true"
-                                    className="pointer-events-none absolute top-2.5 left-3.5 size-4 text-slate-400 sm:top-3"
+                                    className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-500"
                                 />
                                 <input
                                     id="member-search"
@@ -356,7 +359,7 @@ export default function Members({
                                     }
                                     placeholder="Cari nama atau visi misi..."
                                     autoComplete="off"
-                                    className="w-full rounded-full border border-slate-200 bg-[#F8FAFC] py-2 pr-4 pl-10 text-xs text-ink transition outline-none focus:border-brand focus:bg-white focus-visible:ring-3 focus-visible:ring-brand/20 sm:py-2.5 sm:text-sm"
+                                    className="h-11 w-full rounded-full border border-slate-200 bg-[#F8FAFC] py-2 pr-4 pl-10 text-xs text-ink transition outline-none placeholder:text-slate-600 focus:border-brand focus:bg-white focus-visible:ring-3 focus-visible:ring-brand/20 sm:text-sm"
                                 />
                             </form>
                         </div>
@@ -365,7 +368,7 @@ export default function Members({
                     <FadeUp delay={80}>
                         <div className="mb-7 flex flex-col justify-between gap-3.5 rounded-2xl bg-surface p-3.5 sm:mb-10 sm:gap-4 sm:rounded-3xl sm:p-5 lg:flex-row lg:items-center">
                             <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-                                <span className="mr-1 inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-ink-muted">
+                                <span className="mr-1 inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-slate-600">
                                     <Filter
                                         aria-hidden="true"
                                         className="size-3.5"
@@ -412,7 +415,7 @@ export default function Members({
                                         }
                                         aria-pressed={gender === option.id}
                                         className={cn(
-                                            'rounded-full px-3 py-1.5 text-center text-xs font-semibold transition outline-none focus-visible:ring-3 focus-visible:ring-brand/40 sm:px-4',
+                                            'inline-flex min-h-11 items-center justify-center rounded-full px-3 py-2 text-center text-xs font-semibold transition outline-none focus-visible:ring-3 focus-visible:ring-brand/40 sm:px-4',
                                             gender === option.id
                                                 ? 'bg-ink text-white'
                                                 : 'text-slate-600 hover:text-slate-900',
@@ -458,7 +461,7 @@ export default function Members({
                                     <button
                                         type="button"
                                         onClick={resetFilters}
-                                        className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40"
+                                        className="inline-flex min-h-11 items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40"
                                     >
                                         Reset Filter
                                     </button>
@@ -481,7 +484,7 @@ export default function Members({
                                     <button
                                         type="button"
                                         onClick={resetFilters}
-                                        className="rounded-full bg-brand px-5 py-2 text-xs font-semibold text-white transition outline-none hover:bg-brand-hover focus-visible:ring-3 focus-visible:ring-brand/40"
+                                        className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 py-2 text-xs font-semibold text-white transition outline-none hover:bg-brand-hover focus-visible:ring-3 focus-visible:ring-brand/40"
                                     >
                                         Reset Filter
                                     </button>

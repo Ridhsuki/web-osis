@@ -100,7 +100,7 @@ export default function ErrorPage({ status }: ErrorPageProps) {
                             <button
                                 type="button"
                                 onClick={() => window.location.reload()}
-                                className="inline-flex items-center justify-center gap-2 rounded-full bg-brand px-6 py-3 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition outline-none hover:bg-brand-hover focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none sm:text-sm"
+                                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand px-6 py-3 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition outline-none hover:bg-brand-hover focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none sm:text-sm"
                             >
                                 <RefreshCw
                                     aria-hidden="true"
@@ -113,15 +113,15 @@ export default function ErrorPage({ status }: ErrorPageProps) {
                             href="/"
                             className={
                                 canReload
-                                    ? 'inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-6 py-3 text-xs font-semibold text-slate-800 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none sm:text-sm'
-                                    : 'inline-flex items-center justify-center gap-2 rounded-full bg-brand px-6 py-3 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition outline-none hover:bg-brand-hover focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none sm:text-sm'
+                                    ? 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-6 py-3 text-xs font-semibold text-slate-800 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none sm:text-sm'
+                                    : 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand px-6 py-3 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition outline-none hover:bg-brand-hover focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none sm:text-sm'
                             }
                         >
                             Kembali ke Beranda
                         </Link>
                     </div>
 
-                    <p className="mt-6 text-[11px] leading-relaxed text-slate-400">
+                    <p className="mt-6 text-[11px] leading-relaxed text-slate-600">
                         {content.hint}
                     </p>
                 </section>

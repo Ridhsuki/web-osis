@@ -45,7 +45,7 @@ export default function PublicSearchResults({
                 <div>
                     <p
                         id={divisionHeadingId}
-                        className="px-2 pb-1 text-[10px] font-semibold tracking-wider text-slate-400 uppercase"
+                        className="px-2 pb-1 text-[10px] font-semibold tracking-wider text-slate-500 uppercase"
                     >
                         Divisi
                     </p>
@@ -59,7 +59,7 @@ export default function PublicSearchResults({
                                     href={division.url}
                                     onClick={onSelectResult}
                                     className={cn(
-                                        'flex w-full items-center justify-between rounded-xl text-left transition outline-none hover:bg-brand-soft hover:text-brand focus-visible:ring-2 focus-visible:ring-brand/40',
+                                        'flex min-h-11 w-full items-center justify-between rounded-xl text-left transition outline-none hover:bg-brand-soft hover:text-brand focus-visible:ring-2 focus-visible:ring-brand/40',
                                         isMobile
                                             ? 'bg-white px-3 py-2 font-semibold text-slate-800'
                                             : 'px-2.5 py-2 text-slate-800',
@@ -83,7 +83,7 @@ export default function PublicSearchResults({
                 <div>
                     <p
                         id={memberHeadingId}
-                        className="px-2 pb-1 text-[10px] font-semibold tracking-wider text-slate-400 uppercase"
+                        className="px-2 pb-1 text-[10px] font-semibold tracking-wider text-slate-500 uppercase"
                     >
                         Anggota
                     </p>
@@ -94,7 +94,7 @@ export default function PublicSearchResults({
                                     href={member.url}
                                     onClick={onSelectResult}
                                     className={cn(
-                                        'flex w-full items-center gap-2.5 rounded-xl text-left transition outline-none hover:bg-brand-soft focus-visible:ring-2 focus-visible:ring-brand/40',
+                                        'flex min-h-11 w-full items-center gap-2.5 rounded-xl text-left transition outline-none hover:bg-brand-soft focus-visible:ring-2 focus-visible:ring-brand/40',
                                         isMobile
                                             ? 'bg-white px-3 py-2'
                                             : 'px-2.5 py-1.5',
@@ -109,7 +109,7 @@ export default function PublicSearchResults({
                                         <span className="block truncate font-semibold text-slate-800">
                                             {member.name}
                                         </span>
-                                        <span className="block text-[11px] text-slate-400">
+                                        <span className="block text-[11px] text-slate-500">
                                             {member.gender_label}
                                         </span>
                                     </span>
@@ -124,7 +124,7 @@ export default function PublicSearchResults({
                 <div>
                     <p
                         id={newsHeadingId}
-                        className="px-2 pb-1 text-[10px] font-semibold tracking-wider text-slate-400 uppercase"
+                        className="px-2 pb-1 text-[10px] font-semibold tracking-wider text-slate-500 uppercase"
                     >
                         Berita
                     </p>
@@ -135,13 +135,15 @@ export default function PublicSearchResults({
                                     href={article.url}
                                     onClick={onSelectResult}
                                     className={cn(
-                                        'block w-full truncate rounded-xl text-left font-medium text-slate-700 transition outline-none hover:bg-brand-soft hover:text-brand focus-visible:ring-2 focus-visible:ring-brand/40',
+                                        'flex min-h-11 w-full items-center rounded-xl text-left font-medium text-slate-700 transition outline-none hover:bg-brand-soft hover:text-brand-hover focus-visible:ring-2 focus-visible:ring-brand/40',
                                         isMobile
                                             ? 'bg-white px-3 py-2'
                                             : 'px-2.5 py-2',
                                     )}
                                 >
-                                    {article.title}
+                                    <span className="truncate">
+                                        {article.title}
+                                    </span>
                                 </Link>
                             </li>
                         ))}

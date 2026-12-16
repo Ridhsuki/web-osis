@@ -159,7 +159,7 @@ export default function PublicNavbar() {
             <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2.5 px-4 sm:h-18 sm:gap-4 sm:px-6 lg:px-8">
                 <Link
                     href="/"
-                    className="flex min-w-0 shrink items-center gap-2.5 rounded-full outline-none select-none focus-visible:ring-3 focus-visible:ring-brand/30 sm:gap-3"
+                    className="flex min-h-11 min-w-0 shrink items-center gap-2.5 rounded-full outline-none select-none focus-visible:ring-3 focus-visible:ring-brand/30 sm:gap-3"
                 >
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white shadow-xs sm:size-11">
                         <BrandMark decorative className="size-full" />
@@ -184,7 +184,7 @@ export default function PublicNavbar() {
                     <div className="relative flex items-center">
                         <Search
                             aria-hidden="true"
-                            className="pointer-events-none absolute left-3.5 size-4 text-slate-400"
+                            className="pointer-events-none absolute left-3.5 size-4 text-slate-500"
                         />
                         <input
                             ref={desktopInputRef}
@@ -200,7 +200,7 @@ export default function PublicNavbar() {
                             aria-expanded={isDesktopResultsVisible}
                             aria-controls="public-desktop-search-results"
                             autoComplete="off"
-                            className="w-full rounded-full border border-transparent bg-[#F1F5F9] py-2 pr-9 pl-10 text-xs text-slate-800 transition-all placeholder:text-slate-400 focus:border-brand/40 focus:bg-white focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                            className="h-11 w-full rounded-full border border-transparent bg-[#F1F5F9] py-2 pr-11 pl-10 text-xs text-slate-800 transition-all placeholder:text-slate-600 focus:border-brand/40 focus:bg-white focus:ring-2 focus:ring-brand/20 focus:outline-none"
                         />
                         {searchQuery !== '' && (
                             <button
@@ -211,7 +211,7 @@ export default function PublicNavbar() {
                                     setAnnouncement('');
                                     desktopInputRef.current?.focus();
                                 }}
-                                className="absolute right-3 rounded-full text-slate-400 transition-colors outline-none hover:text-slate-600 focus-visible:ring-2 focus-visible:ring-brand/30"
+                                className="absolute right-1 inline-flex size-11 items-center justify-center rounded-full text-slate-500 transition-colors outline-none hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-brand/30"
                             >
                                 <X aria-hidden="true" className="size-3.5" />
                             </button>
@@ -247,9 +247,9 @@ export default function PublicNavbar() {
                                 href={item.href}
                                 aria-current={active ? 'page' : undefined}
                                 className={cn(
-                                    'rounded-full px-4 py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-brand/30',
+                                    'inline-flex min-h-11 items-center rounded-full px-4 py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-brand/30',
                                     active
-                                        ? 'bg-brand-soft font-semibold text-brand'
+                                        ? 'bg-brand-soft font-semibold text-brand-hover'
                                         : 'text-slate-600 hover:bg-slate-50 hover:text-ink',
                                 )}
                             >
@@ -271,7 +271,7 @@ export default function PublicNavbar() {
                             setIsMenuOpen(false);
                             setIsMobileSearchOpen(true);
                         }}
-                        className="rounded-full p-2 text-slate-700 transition-colors outline-none hover:bg-slate-100 focus-visible:ring-3 focus-visible:ring-brand/30 md:hidden"
+                        className="inline-flex size-11 items-center justify-center rounded-full text-slate-700 transition-colors outline-none hover:bg-slate-100 focus-visible:ring-3 focus-visible:ring-brand/30 md:hidden"
                     >
                         <Search aria-hidden="true" className="size-5" />
                     </button>
@@ -290,7 +290,7 @@ export default function PublicNavbar() {
                             setIsDesktopPopoverOpen(false);
                             setIsMenuOpen((open) => !open);
                         }}
-                        className="rounded-full p-2 text-slate-700 transition-colors outline-none hover:bg-slate-100 focus-visible:ring-3 focus-visible:ring-brand/30 lg:hidden"
+                        className="inline-flex size-11 items-center justify-center rounded-full text-slate-700 transition-colors outline-none hover:bg-slate-100 focus-visible:ring-3 focus-visible:ring-brand/30 lg:hidden"
                     >
                         {isMenuOpen ? (
                             <X aria-hidden="true" className="size-5" />
@@ -325,9 +325,9 @@ export default function PublicNavbar() {
                                             }
                                             onClick={() => setIsMenuOpen(false)}
                                             className={cn(
-                                                'block rounded-2xl px-4 py-2.5 text-left text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-brand/30 sm:text-sm',
+                                                'flex min-h-11 items-center rounded-2xl px-4 py-2.5 text-left text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-brand/30 sm:text-sm',
                                                 active
-                                                    ? 'bg-brand-soft font-semibold text-brand'
+                                                    ? 'bg-brand-soft font-semibold text-brand-hover'
                                                     : 'bg-slate-50 text-slate-700 hover:bg-slate-100',
                                             )}
                                         >
@@ -380,7 +380,7 @@ export default function PublicNavbar() {
                             type="button"
                             aria-label="Tutup pencarian"
                             onClick={() => setIsMobileSearchOpen(false)}
-                            className="rounded-full p-1.5 text-slate-500 transition-colors outline-none hover:bg-slate-100 hover:text-slate-800 focus-visible:ring-3 focus-visible:ring-brand/30"
+                            className="inline-flex size-11 items-center justify-center rounded-full text-slate-500 transition-colors outline-none hover:bg-slate-100 hover:text-slate-800 focus-visible:ring-3 focus-visible:ring-brand/30"
                         >
                             <X aria-hidden="true" className="size-4" />
                         </button>
@@ -389,7 +389,7 @@ export default function PublicNavbar() {
                     <div className="relative flex items-center">
                         <Search
                             aria-hidden="true"
-                            className="pointer-events-none absolute left-3.5 size-4 text-slate-400"
+                            className="pointer-events-none absolute left-3.5 size-4 text-slate-500"
                         />
                         <input
                             ref={mobileInputRef}
@@ -401,7 +401,7 @@ export default function PublicNavbar() {
                             placeholder="Cari anggota, divisi, atau berita..."
                             aria-label="Cari anggota, divisi, atau berita"
                             autoComplete="off"
-                            className="w-full rounded-full border border-transparent bg-[#F1F5F9] py-2.5 pr-9 pl-10 text-sm text-slate-800 transition-all placeholder:text-slate-400 focus:border-brand/40 focus:bg-white focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                            className="h-11 w-full rounded-full border border-transparent bg-[#F1F5F9] py-2.5 pr-11 pl-10 text-sm text-slate-800 transition-all placeholder:text-slate-600 focus:border-brand/40 focus:bg-white focus:ring-2 focus:ring-brand/20 focus:outline-none"
                         />
                         {searchQuery !== '' && (
                             <button
@@ -412,7 +412,7 @@ export default function PublicNavbar() {
                                     setAnnouncement('');
                                     mobileInputRef.current?.focus();
                                 }}
-                                className="absolute right-3 rounded-full text-slate-400 transition-colors outline-none hover:text-slate-600 focus-visible:ring-2 focus-visible:ring-brand/30"
+                                className="absolute right-1 inline-flex size-11 items-center justify-center rounded-full text-slate-500 transition-colors outline-none hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-brand/30"
                             >
                                 <X aria-hidden="true" className="size-4" />
                             </button>
@@ -429,7 +429,7 @@ export default function PublicNavbar() {
                             />
                         </div>
                     ) : (
-                        <p className="py-2 text-center text-xs text-slate-400">
+                        <p className="py-2 text-center text-xs text-slate-500">
                             Ketik nama divisi, anggota, atau judul berita.
                         </p>
                     )}

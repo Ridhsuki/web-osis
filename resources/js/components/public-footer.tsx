@@ -39,12 +39,12 @@ export default function PublicFooter() {
                             <p className="font-display text-xs font-bold tracking-wider text-white uppercase">
                                 {group.title}
                             </p>
-                            <ul className="space-y-2 text-xs text-slate-400 sm:space-y-2.5">
+                            <ul className="space-y-0 text-xs text-slate-400">
                                 {group.items.map((item) => (
                                     <li key={item.href}>
                                         <Link
                                             href={item.href}
-                                            className="rounded-sm transition-colors outline-none hover:text-white focus-visible:ring-3 focus-visible:ring-brand/40"
+                                            className="inline-flex min-h-11 items-center rounded-sm transition-colors outline-none hover:text-white focus-visible:ring-3 focus-visible:ring-brand/40"
                                         >
                                             {item.label}
                                         </Link>
@@ -55,7 +55,7 @@ export default function PublicFooter() {
                     ))}
                 </div>
 
-                <div className="flex flex-col items-center justify-between gap-3 pt-8 text-[11px] text-slate-500 sm:flex-row">
+                <div className="flex flex-col items-center justify-between gap-3 pt-8 text-[11px] text-slate-400 sm:flex-row">
                     <p>
                         &copy; {year} {name}. Hak Cipta Dilindungi.
                     </p>

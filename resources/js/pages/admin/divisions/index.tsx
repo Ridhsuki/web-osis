@@ -1,7 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import { AlertCircle, Layers, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
     destroy,
     store,
@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useDialogReturnFocus } from '@/hooks/use-dialog-return-focus';
 import { createAdminRequestErrorHandlers } from '@/lib/admin-toast';
 
 type AdminDivision = {
@@ -56,6 +57,13 @@ export default function AdminDivisionsIndex({
         useState<AdminDivision | null>(null);
     const [deletingDivision, setDeletingDivision] =
         useState<AdminDivision | null>(null);
+    const createButtonRef = useRef<HTMLButtonElement | null>(null);
+    const formDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
+    const deleteDialogFocus = useDialogReturnFocus({
+        fallbackRef: createButtonRef,
+    });
 
     const form = useForm({
         name: '',
@@ -69,7 +77,8 @@ export default function AdminDivisionsIndex({
             ? Math.max(...divisions.map((division) => division.sort_order)) + 1
             : 1;
 
-    const openCreateModal = (): void => {
+    const openCreateModal = (trigger?: HTMLElement | null): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingDivision(null);
         form.setData({
             name: '',
@@ -79,7 +88,11 @@ export default function AdminDivisionsIndex({
         setFormModalOpen(true);
     };
 
-    const openEditModal = (division: AdminDivision): void => {
+    const openEditModal = (
+        division: AdminDivision,
+        trigger?: HTMLElement | null,
+    ): void => {
+        formDialogFocus.captureTrigger(trigger);
         setEditingDivision(division);
         form.setData({
             name: division.name,
@@ -132,7 +145,11 @@ export default function AdminDivisionsIndex({
         });
     };
 
-    const openDeleteDialog = (division: AdminDivision): void => {
+    const openDeleteDialog = (
+        division: AdminDivision,
+        trigger?: HTMLElement | null,
+    ): void => {
+        deleteDialogFocus.captureTrigger(trigger);
         deleteForm.clearErrors();
         setDeletingDivision(division);
     };
@@ -202,7 +219,9 @@ export default function AdminDivisionsIndex({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => openEditModal(division)}
+                        onClick={(event) =>
+                            openEditModal(division, event.currentTarget)
+                        }
                         aria-label={`Ubah ${division.name}`}
                         className="rounded-full text-xs font-semibold text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
                     >
@@ -213,7 +232,9 @@ export default function AdminDivisionsIndex({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => openDeleteDialog(division)}
+                        onClick={(event) =>
+                            openDeleteDialog(division, event.currentTarget)
+                        }
                         aria-label={`Hapus ${division.name}`}
                         className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 focus-visible:ring-red-200"
                     >
@@ -245,8 +266,11 @@ export default function AdminDivisionsIndex({
                     </div>
 
                     <Button
+                        ref={createButtonRef}
                         type="button"
-                        onClick={openCreateModal}
+                        onClick={(event) =>
+                            openCreateModal(event.currentTarget)
+                        }
                         data-test="add-division-button"
                         className="h-auto w-full rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover focus-visible:ring-brand/40 sm:w-auto"
                     >
@@ -290,7 +314,9 @@ export default function AdminDivisionsIndex({
                             action={
                                 <Button
                                     type="button"
-                                    onClick={openCreateModal}
+                                    onClick={(event) =>
+                                        openCreateModal(event.currentTarget)
+                                    }
                                     className="h-auto rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:ring-brand/40"
                                 >
                                     <Plus
@@ -335,8 +361,11 @@ export default function AdminDivisionsIndex({
                                             type="button"
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() =>
-                                                openEditModal(division)
+                                            onClick={(event) =>
+                                                openEditModal(
+                                                    division,
+                                                    event.currentTarget,
+                                                )
                                             }
                                             aria-label={`Ubah ${division.name}`}
                                             className="rounded-full text-slate-600 hover:bg-brand-soft hover:text-brand focus-visible:ring-brand/40"
@@ -350,8 +379,11 @@ export default function AdminDivisionsIndex({
                                             type="button"
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() =>
-                                                openDeleteDialog(division)
+                                            onClick={(event) =>
+                                                openDeleteDialog(
+                                                    division,
+                                                    event.currentTarget,
+                                                )
                                             }
                                             aria-label={`Hapus ${division.name}`}
                                             className="rounded-full text-slate-600 hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-200"
@@ -387,6 +419,7 @@ export default function AdminDivisionsIndex({
             >
                 <DialogContent
                     showCloseButton={!form.processing}
+                    onCloseAutoFocus={formDialogFocus.onCloseAutoFocus}
                     onEscapeKeyDown={(event) => {
                         if (form.processing) {
                             event.preventDefault();
@@ -534,6 +567,7 @@ export default function AdminDivisionsIndex({
                 processingLabel="Menghapus..."
                 processing={deleteForm.processing}
                 onConfirm={handleDeleteConfirm}
+                onCloseAutoFocus={deleteDialogFocus.onCloseAutoFocus}
                 confirmTestId="confirm-delete-division-button"
             >
                 {deletingDivision !== null &&

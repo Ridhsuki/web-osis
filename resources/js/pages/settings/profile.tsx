@@ -173,7 +173,7 @@ export default function Profile() {
                             <p
                                 role="status"
                                 aria-live="polite"
-                                className="text-sm font-medium text-emerald-600"
+                                className="text-sm font-medium text-emerald-700"
                             >
                                 Profil berhasil diperbarui.
                             </p>

@@ -10,7 +10,7 @@ export default function AlertError({
 }) {
     return (
         <Alert variant="destructive">
-            <AlertCircleIcon />
+            <AlertCircleIcon aria-hidden="true" />
             <AlertTitle>{title || 'Terjadi kesalahan.'}</AlertTitle>
             <AlertDescription>
                 <ul className="list-inside list-disc text-sm">

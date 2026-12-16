@@ -81,7 +81,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                     <Button
                         asChild
                         variant="outline"
-                        className="h-auto w-full justify-start rounded-2xl border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700"
+                        className="h-auto min-h-11 w-full justify-start rounded-2xl border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700"
                     >
                         <Link href={home()}>
                             <ExternalLink
@@ -173,7 +173,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                                     <Button
                                         asChild
                                         variant="outline"
-                                        className="h-auto w-full justify-start rounded-2xl border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700"
+                                        className="h-auto min-h-11 w-full justify-start rounded-2xl border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700"
                                     >
                                         <Link
                                             href={home()}
@@ -194,14 +194,14 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
                         <Link
                             href={dashboard()}
-                            className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-brand/40 lg:hidden"
+                            className="inline-flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-brand/40 lg:hidden"
                             aria-label="Dashboard admin"
                         >
                             <BrandMark decorative className="size-8" />
                         </Link>
 
                         <div className="hidden min-w-0 sm:block">
-                            <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                            <p className="text-[10px] font-bold tracking-wider text-slate-600 uppercase">
                                 Panel Administrator
                             </p>
                             <p className="truncate text-sm font-semibold text-slate-900">
@@ -226,7 +226,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                                     <Button
                                         type="button"
                                         variant="ghost"
-                                        className="h-auto gap-2 rounded-full px-1.5 py-1.5 text-left hover:bg-slate-100 sm:px-2"
+                                        className="h-auto min-h-11 gap-2 rounded-full px-1.5 py-1.5 text-left hover:bg-slate-100 sm:px-2"
                                         aria-label="Buka menu akun"
                                         data-test="admin-account-menu-trigger"
                                     >
@@ -262,7 +262,8 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
                 <main
                     id="admin-main-content"
-                    className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8"
+                    tabIndex={-1}
+                    className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-8"
                 >
                     {children}
                 </main>

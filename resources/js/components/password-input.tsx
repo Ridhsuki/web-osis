@@ -7,8 +7,8 @@ import { cn } from '@/lib/utils';
 export default function PasswordInput({
     className,
     ref,
-    showLabel = 'Show password',
-    hideLabel = 'Hide password',
+    showLabel = 'Tampilkan kata sandi',
+    hideLabel = 'Sembunyikan kata sandi',
     ...props
 }: Omit<ComponentProps<'input'>, 'type'> & {
     ref?: Ref<HTMLInputElement>;
@@ -21,20 +21,21 @@ export default function PasswordInput({
         <div className="relative">
             <Input
                 type={showPassword ? 'text' : 'password'}
-                className={cn('pr-10', className)}
+                className={cn('pr-12', className)}
                 ref={ref}
                 {...props}
             />
             <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute inset-y-0 right-0 flex items-center rounded-r-md px-3 text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+                className="absolute inset-y-0 right-0 flex min-w-11 items-center justify-center rounded-r-md px-3 text-slate-600 hover:text-slate-900 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
                 aria-label={showPassword ? hideLabel : showLabel}
+                aria-pressed={showPassword}
             >
                 {showPassword ? (
-                    <EyeOff className="size-4" />
+                    <EyeOff aria-hidden="true" className="size-4" />
                 ) : (
-                    <Eye className="size-4" />
+                    <Eye aria-hidden="true" className="size-4" />
                 )}
             </button>
         </div>

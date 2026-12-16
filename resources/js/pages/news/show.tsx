@@ -20,7 +20,7 @@ export default function NewsShow({ article, relatedArticles }: NewsShowProps) {
                 <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
                     <Link
                         href={newsIndex.url()}
-                        className="mb-8 inline-flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-xs font-semibold text-slate-700 transition outline-none hover:bg-brand-soft hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40"
+                        className="mb-8 inline-flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 py-2 text-xs font-semibold text-slate-700 transition outline-none hover:bg-brand-soft hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40"
                     >
                         <ChevronLeft aria-hidden="true" className="size-4" />
                         <span>Kembali ke Daftar Berita</span>
@@ -87,7 +87,7 @@ export default function NewsShow({ article, relatedArticles }: NewsShowProps) {
                                                 className="h-16 w-20 shrink-0 rounded-xl object-cover"
                                             />
                                             <div className="min-w-0">
-                                                <p className="mb-1 text-[11px] text-slate-400">
+                                                <p className="mb-1 text-[11px] text-slate-600">
                                                     <time
                                                         dateTime={
                                                             related.published_date

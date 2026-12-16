@@ -222,7 +222,7 @@ export function ImageUploadField({
                             {helperText !== '' && (
                                 <p
                                     id={helperId}
-                                    className="text-[11px] text-slate-400"
+                                    className="text-[11px] text-slate-600"
                                 >
                                     {helperText}
                                 </p>
@@ -269,7 +269,7 @@ export function ImageUploadField({
                             {showUploadControls && helperText !== '' && (
                                 <p
                                     id={helperId}
-                                    className="text-[11px] text-slate-400"
+                                    className="text-[11px] text-slate-600"
                                 >
                                     {helperText}
                                 </p>

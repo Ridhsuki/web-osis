@@ -27,7 +27,7 @@ export default function ErrorLayout({ children }: ErrorLayoutProps) {
                 <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:h-18 sm:px-6 lg:px-8">
                     <Link
                         href="/"
-                        className="flex min-w-0 items-center gap-2.5 rounded-full outline-none select-none focus-visible:ring-3 focus-visible:ring-brand/30 sm:gap-3"
+                        className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-full outline-none select-none focus-visible:ring-3 focus-visible:ring-brand/30 sm:gap-3"
                     >
                         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white shadow-xs">
                             <BrandMark decorative className="size-full" />
@@ -46,7 +46,7 @@ export default function ErrorLayout({ children }: ErrorLayoutProps) {
                     <nav aria-label="Navigasi pemulihan">
                         <Link
                             href="/"
-                            className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none"
+                            className="inline-flex min-h-11 items-center rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none"
                         >
                             Beranda
                         </Link>

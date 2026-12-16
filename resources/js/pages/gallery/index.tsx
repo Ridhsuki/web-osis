@@ -73,7 +73,7 @@ function GalleryPaginationControls({
                                 <span
                                     key={`${link.label}-${index}`}
                                     aria-disabled="true"
-                                    className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 opacity-40 select-none"
+                                    className="inline-flex min-h-11 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500 select-none"
                                 >
                                     {content}
                                 </span>
@@ -84,7 +84,7 @@ function GalleryPaginationControls({
                             <Link
                                 key={`${link.label}-${index}`}
                                 href={link.url}
-                                className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none"
+                                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none"
                             >
                                 {content}
                             </Link>
@@ -96,7 +96,7 @@ function GalleryPaginationControls({
                             <span
                                 key={`${link.label}-${index}`}
                                 aria-hidden="true"
-                                className="px-1.5 text-xs font-semibold text-slate-400"
+                                className="px-1.5 text-xs font-semibold text-slate-500"
                             >
                                 {link.label}
                             </span>
@@ -108,7 +108,7 @@ function GalleryPaginationControls({
                             <span
                                 key={`${link.label}-${index}`}
                                 aria-current="page"
-                                className="inline-flex size-9 items-center justify-center rounded-full bg-brand text-xs font-bold text-white shadow-2xs"
+                                className="inline-flex size-11 items-center justify-center rounded-full bg-brand text-xs font-bold text-white shadow-2xs"
                             >
                                 {link.label}
                             </span>
@@ -120,7 +120,7 @@ function GalleryPaginationControls({
                             key={`${link.label}-${index}`}
                             href={link.url}
                             aria-label={`Halaman ${link.label}`}
-                            className="inline-flex size-9 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600 transition outline-none hover:bg-slate-200 focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none"
+                            className="inline-flex size-11 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600 transition outline-none hover:bg-slate-200 focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none"
                         >
                             {link.label}
                         </Link>
@@ -221,7 +221,7 @@ export default function GalleryIndex({ items, pagination }: GalleryIndexProps) {
                                                 />
                                                 <div
                                                     aria-hidden="true"
-                                                    className="pointer-events-none absolute top-3 right-3 flex size-9 items-center justify-center rounded-full bg-white/90 text-slate-800 opacity-0 shadow-sm transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none"
+                                                    className="pointer-events-none absolute top-3 right-3 flex size-11 items-center justify-center rounded-full bg-white text-slate-800 opacity-0 shadow-sm transition group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none"
                                                 >
                                                     <Maximize2 className="size-4" />
                                                 </div>

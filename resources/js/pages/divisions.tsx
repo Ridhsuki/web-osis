@@ -72,7 +72,7 @@ export default function Divisions({ divisions }: DivisionsProps) {
                                                         #{division.sort_order}
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <span className="block text-[10px] font-semibold tracking-wider text-slate-400 uppercase sm:text-[11px]">
+                                                        <span className="block text-[10px] font-semibold tracking-wider text-slate-600 uppercase sm:text-[11px]">
                                                             Urutan Tampilan:{' '}
                                                             {
                                                                 division.sort_order
