@@ -4,6 +4,7 @@ namespace App\Actions\Search;
 
 use App\Actions\Media\ResolveImageUrl;
 use App\Enums\Gender;
+use App\Http\Controllers\DivisionController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -61,12 +62,20 @@ class BuildPublicSearchIndex
 
         return [
             'divisions' => array_map(
-                static fn (object $row): array => [
-                    'id' => (int) $row->id,
-                    'name' => (string) $row->label,
-                    'url' => $divisionsBaseUrl.'#divisi-'.(int) $row->id,
-                ],
+                static function (object $row, int $index) use ($divisionsBaseUrl): array {
+                    $page = intdiv($index, DivisionController::PER_PAGE) + 1;
+                    $url = $page > 1
+                        ? route('divisions.index', ['page' => $page], false)
+                        : $divisionsBaseUrl;
+
+                    return [
+                        'id' => (int) $row->id,
+                        'name' => (string) $row->label,
+                        'url' => $url.'#divisi-'.(int) $row->id,
+                    ];
+                },
                 $divisionRows,
+                array_keys($divisionRows),
             ),
             'members' => array_map(
                 function (object $row): array {
