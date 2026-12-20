@@ -80,7 +80,7 @@ Inspected against `main` (`3926e57`):
         - `/berita` (`NewsArticleController@index` -> `news/index`) — needs crawler-visible metadata and self-referencing canonicals for pagination.
         - `/berita/{slug}` (`NewsArticleController@show` -> `news/show`) — primary content detail route needing article-specific title, excerpt description, canonical URL, and Open Graph preview tags.
         - `/galeri` (`GalleryController` -> `gallery/index`) — needs crawler-visible metadata and pagination canonicals.
-    - Private routes (`routes/admin.php`, `routes/settings.php`, Fortify auth routes) and `public/robots.txt` (currently Laravel default `User-agent: * / Disallow:`) must remain non-indexable and are out of scope for this audit phase.
+    - Private routes (`routes/admin.php`, `routes/settings.php`, Fortify auth routes) remain governed by authentication and authorization middleware for access control; `public/robots.txt` (currently Laravel default `User-agent: * / Disallow:`) and `noindex` / sitemap directives are out of scope for this audit phase and deferred to Issues #48 and #49.
     - Controllers currently pass domain props (`article`, `relatedArticles`, etc.) and `HandleInertiaRequests` shares `name`, `auth`, `sidebarOpen`, and lazy `publicSearch` on public routes; no SEO head-prop contract exists yet.
 
 ---
@@ -95,7 +95,7 @@ synthetic seeded article from `Database\Seeders\NewsArticleSeeder`:
 **Reasons for selection:**
 
 1. **Dynamic per-record metadata:** Unlike static index pages, every news article requires a unique `<title>`, excerpt-derived `<meta name="description">`, self-referencing `<link rel="canonical">`, `og:type="article"`, and article cover `og:image`.
-2. **High social-sharing value:** News articles are the primary URLs shared via WhatsApp, messaging apps, and social platforms where JavaScript is not executed by link-preview scrapers.
+2. **High link-sharing value:** News articles are the primary URLs shared via messaging apps and social platforms whose link-preview bots typically fetch and parse the initial HTML `<head>` without executing JavaScript.
 3. **Privacy-safe test data:** `NewsArticleSeeder` uses synthetic organizational news content and bundled demo cover images, avoiding any personal student/member records.
 4. **Note on division detail:** `routes/web.php` exposes `/divisi` as a paginated division index rather than a `/divisi/{slug}` detail route, making `/berita/{slug}` the only public slug-bound detail page.
 
@@ -169,28 +169,33 @@ SPA navigation without duplicating tags.
 
 ### Evaluation Matrix
 
-| Evaluation                         | Non-SSR (`<x-inertia::head>` + `<Head>`)                                                                                                                        | Inertia SSR (`vp build --ssr` + Node daemon)                                                                                                                  |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Initial HTML metadata**          | **Measured:** Full `<title>`, `description`, `canonical`, `robots`, `og:*`, `twitter:*` rendered directly by PHP in `<x-inertia::head>`.                        | **Measured:** Full `<Head>` tags rendered in `<head>` when Node SSR daemon is running; reverts to generic Blade fallback if daemon is down.                   |
-| **Search crawler visibility**      | **High for metadata; JS-dependent for body.** Crawlers see full `<head>` immediately; Googlebot executes the client bundle for body content (`<div id="app">`). | **Full immediate HTML.** Both `<head>` and `<body>` DOM (`<h1>`, `<article>`) are present without JS execution.                                               |
-| **Social crawler visibility**      | **Equivalent to SSR.** WhatsApp, Facebook, X/Twitter, Telegram, and Discord scrapers read `<head>` OG/Twitter tags without executing JS.                        | **Full `<head>` visibility**, provided the Node SSR daemon is up; silently degrades to generic preview if SSR fails or stops.                                 |
-| **JavaScript dependency**          | Body UI still requires JS to hydrate `<div id="app">`.                                                                                                          | Initial read-only HTML renders without JS; interactivity still requires JS hydration.                                                                         |
-| **Production Node.js requirement** | **Verified: None.** PHP/Laravel renders `<x-inertia::head>` natively.                                                                                           | **Verified: Mandatory.** Requires `node` (or `bun`) running `bootstrap/ssr/app.js` on `127.0.0.1:13714`.                                                      |
-| **Shared-hosting compatibility**   | **Compatible.** Matches `docs/deployment.md` (PHP 8.3+, Composer, MySQL, SSH `git pull`).                                                                       | **Incompatible.** Target host has no Node.js runtime and no Supervisor/daemon management.                                                                     |
-| **Deployment complexity**          | **Low.** Standard `git pull`, `composer install --no-dev`, `config:cache`, `view:cache`.                                                                        | **High.** Must ship/build `bootstrap/ssr/` (`2.1M`), start/restart SSR daemon on every release, and handle port/health checks.                                |
-| **Runtime supervision**            | **None.** Handled by normal PHP-FPM / web server request lifecycle.                                                                                             | **Required.** Long-running Node HTTP server must stay alive and restart cleanly after crashes or deploys.                                                     |
-| **Maintenance complexity**         | **Low–Moderate.** Keep server head props and client `<Head head-key="...">` aligned via shared controller/view-data contract.                                   | **High.** Must also keep every React component SSR-safe (guarding `window`, `document`, `matchMedia`, `IntersectionObserver`) and debug hydration/SSR errors. |
+| Evaluation                         | Non-SSR (`<x-inertia::head>` + `<Head>`)                                                                                                                                                                                                              | Inertia SSR (`vp build --ssr` + Node daemon)                                                                                                                  |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Initial HTML metadata**          | **Measured:** Full `<title>`, `description`, `canonical`, `robots`, `og:*`, `twitter:*` rendered directly by PHP in `<x-inertia::head>`.                                                                                                              | **Measured:** Full `<Head>` tags rendered in `<head>` when Node SSR daemon is running; reverts to generic Blade fallback if daemon is down.                   |
+| **Search crawler visibility**      | **High for metadata; JS-dependent for body.** Crawlers see full `<head>` immediately; Googlebot executes the client bundle for body content (`<div id="app">`).                                                                                       | **Full immediate HTML.** Both `<head>` and `<body>` DOM (`<h1>`, `<article>`) are present without JS execution.                                               |
+| **Social crawler visibility**      | **Equivalent `<head>` output to SSR.** Initial HTTP HTML exposes `<title>`, `description`, `og:*`, and `twitter:*` tags to crawlers and link-preview bots that parse `<head>` without executing JS (platform link debuggers remain to be run in #48). | **Full `<head>` visibility**, provided the Node SSR daemon is up; silently degrades to generic preview if SSR fails or stops.                                 |
+| **JavaScript dependency**          | Body UI still requires JS to hydrate `<div id="app">`.                                                                                                                                                                                                | Initial read-only HTML renders without JS; interactivity still requires JS hydration.                                                                         |
+| **Production Node.js requirement** | **Verified: None.** PHP/Laravel renders `<x-inertia::head>` natively.                                                                                                                                                                                 | **Verified: Mandatory.** Requires `node` (or `bun`) running `bootstrap/ssr/app.js` on `127.0.0.1:13714`.                                                      |
+| **Shared-hosting compatibility**   | **Compatible.** Matches `docs/deployment.md` (PHP 8.3+, Composer, MySQL, SSH `git pull`).                                                                                                                                                             | **Incompatible.** Target host has no Node.js runtime and no Supervisor/daemon management.                                                                     |
+| **Deployment complexity**          | **Low.** Standard `git pull`, `composer install --no-dev`, `config:cache`, `view:cache`.                                                                                                                                                              | **High.** Must ship/build `bootstrap/ssr/` (`2.1M`), start/restart SSR daemon on every release, and handle port/health checks.                                |
+| **Runtime supervision**            | **None.** Handled by normal PHP-FPM / web server request lifecycle.                                                                                                                                                                                   | **Required.** Long-running Node HTTP server must stay alive and restart cleanly after crashes or deploys.                                                     |
+| **Maintenance complexity**         | **Low–Moderate.** Keep server head props and client `<Head head-key="...">` aligned via shared controller/view-data contract.                                                                                                                         | **High.** Must also keep every React component SSR-safe (guarding `window`, `document`, `matchMedia`, `IntersectionObserver`) and debug hydration/SSR errors. |
 
 ---
 
 ## 7. Search Crawler and Social Crawler Implications
 
-- **Social scrapers (WhatsApp, Telegram, Facebook, X/Twitter, Slack, Discord):**
-  Social link unfurlers fetch only the initial HTTP response and parse `<head>`
-  tags (`<title>`, `description`, `og:*`, `twitter:*`) without running
-  JavaScript. Server-rendered `<x-inertia::head>` solves social previews
-  completely without SSR, and avoids silent preview degradation if a Node SSR
-  process crashes.
+- **Link-preview and non-JS HTTP bots:**
+  Link-preview bots and non-JS crawlers typically fetch only the initial HTTP
+  response and parse `<head>` tags (`<title>`, `description`, `og:*`,
+  `twitter:*`) without executing JavaScript. Server-rendered `<x-inertia::head>`
+  ensures those tags are present in the initial HTTP HTML response without SSR,
+  and avoids silent metadata degradation if a Node SSR process crashes. Note
+  that this audit verified raw HTTP HTML output via `curl` only; individual
+  platform previews (such as WhatsApp, Telegram, Facebook, X, Slack, or Discord)
+  were **not** tested in this phase. Platform-specific link-preview validation
+  using a link debugger is part of Issue
+  [#48](https://github.com/Ridhsuki/web-osis/issues/48)'s Definition of Done.
 - **Search crawlers (Googlebot, Bingbot):**
   Both `<title>`, meta descriptions, canonical links, `robots` directives, and
   JSON-LD structured data in `<head>` are immediately visible in raw HTML
@@ -259,20 +264,29 @@ that student/member records expose personal student data on public pages:
 - `vision_mission` (personal vision and mission text)
 - `division_id` / `division.name` and registration date (`registered_at_label`)
 
+**Controls distinction (crawling vs. indexing vs. access control):**
+
+- **Laravel authentication and authorization (`auth`, password confirmation, session guards):** The **only** actual access-control and confidentiality mechanism protecting private/authenticated content (`/admin/*`, `/settings/*`, `/two-factor-challenge`, `/confirm-password`). Private data confidentiality must always rely on Laravel authorization regardless of any robots directives.
+- **`noindex` meta tag / `X-Robots-Tag` HTTP header:** **Indexing controls** that instruct compliant search engines not to include a fetched URL in search results.
+- **`robots.txt` `Disallow`:** A **crawling control** that instructs compliant crawlers not to fetch matching URLs. It is **not** a security, privacy, or access-control mechanism. Per Google Search Central documentation (`robots-meta-tag` and `robots/intro`), crawlers must be allowed to fetch a URL to observe a `noindex` meta tag or `X-Robots-Tag` header; blocking a URL in `robots.txt` prevents crawlers from seeing `noindex`, and a disallowed URL can still appear in search results based on external links. Do **not** simultaneously disallow a URL in `robots.txt` and rely on crawler-observed `noindex` on that URL for reliable de-indexing.
+
 **Mandatory privacy boundary:**
 
 1. **Default non-indexable student/member exposure:** `/anggota` (and any
-   future member detail route, if ever introduced) **must emit `noindex` / remain
+   future member detail route, if ever introduced) **must emit `noindex` and remain
    excluded from XML sitemaps** unless and until explicit written school-level
    privacy approval is recorded in Issue #49 with approver identity and date.
+   Because search engines must fetch `/anggota` to discover `noindex`, do not
+   block `/anggota` in `robots.txt` while relying on `noindex` to keep it out
+   of search indexes.
 2. **Division page consideration (`/divisi`):** `DivisionController` renders
    division cards containing member names, photos, and vision/mission modals.
    Issue #49 must explicitly decide whether `/divisi` is indexable or requires
    privacy redaction/approval before inclusion in `sitemap.xml`.
-3. **Private routes must never be indexed:** `/admin/*`, `/login`,
-   `/two-factor-challenge`, `/confirm-password`, `/settings/*`, and internal
-   endpoints must emit `noindex, nofollow` (and be disallowed in
-   `public/robots.txt`).
+3. **Private and authentication routes (`/admin/*`, `/login`, `/two-factor-challenge`, `/confirm-password`, `/settings/*`):**
+    - Authenticated routes (`/admin/*`, `/settings/*`, `/two-factor-challenge`, `/confirm-password`) must remain strictly protected by Laravel authentication and authorization regardless of robots directives.
+    - Issue #48 specifies `noindex` on `/admin`, `/login`, and `/settings`, while Issue #49 currently carries an acceptance criterion requiring `robots.txt` `Disallow` rules for admin, login, and settings paths alongside `noindex` checks on private routes.
+    - **Pre-implementation reconciliation flag for Issue #49:** Before implementing Issue #49 (and when wiring private-route `noindex` in Issue #48), the design must explicitly reconcile the `robots.txt` `Disallow` criterion against the `noindex` criteria—do not assume `Disallow` and crawler-observed `noindex` work together on the same URL. (For example, authenticated `/admin/*` and `/settings/*` already return redirects/401/403 to unauthenticated requests and cannot serve a `200` HTML `<head>` to anonymous crawlers without redirecting to `/login`, whereas unauthenticated `/login` can serve an `X-Robots-Tag: noindex` / `<meta name="robots" content="noindex">` response only if crawlers are permitted to fetch it.)
 4. **No personal student data in SEO metadata:** Open Graph, Twitter Card, meta
    descriptions, and JSON-LD must not embed individual student names, portraits,
    or `vision_mission` text without explicit written school approval.
@@ -287,14 +301,15 @@ that student/member records expose personal student data on public pages:
 - Render `<title>`, `description`, `robots`, `<link rel="canonical">`, Open Graph (`og:*`), and Twitter Card (`twitter:*`) tags inside `<x-inertia::head>` in `resources/views/app.blade.php` using `data-inertia="<key>"` attributes.
 - Mirror updates in React `<Head>` using matching `head-key="<key>"` attributes so client-side Inertia navigation never leaves stale or duplicated tags.
 - Ensure paginated (`/berita?page=2`, `/divisi?page=2`, `/galeri?page=2`) and filtered (`/anggota?...`) URLs handle self-canonicals and `noindex` appropriately.
-- Add Pest feature tests asserting raw initial HTML `<head>` tags (not only Inertia JSON props) for public pages and `noindex` on private/auth/settings routes.
+- Add Pest feature tests asserting raw initial HTML `<head>` tags (not only Inertia JSON props) for public pages and `noindex` on private/auth/settings routes (coordinated with the `#49` `robots.txt` vs. `noindex` reconciliation).
+- Validate social link previews with a link debugger as required by `#48`'s Definition of Done.
 - _(Note from #48 collaborator comment: replacing default Laravel favicon with the OSIS brand mark should be tracked/addressed alongside #48 or a dedicated UI task.)_
 
 ### Issue #49 — Sitemap, `robots.txt`, and Member Privacy Controls
 
-- Record explicit written school-level privacy approval (approver and date) before allowing any student/member indexability; default `/anggota` (and member detail exposure) to `noindex`.
-- Replace default `public/robots.txt` with disallow rules for `/admin`, `/login`, `/settings`, etc., and a `Sitemap:` directive.
-- Implement database-driven `sitemap.xml` excluding private routes and unapproved student/member URLs, plus `noindex` handling for filtered/duplicate listing states.
+- Reconcile `#49`'s `robots.txt` `Disallow` acceptance criterion (admin, login, settings) with `#48`/`#49`'s `noindex` requirements before implementation, remembering that `robots.txt` controls crawling (not access or confidentiality) and prevents crawlers from seeing `noindex` on disallowed URLs.
+- Record explicit written school-level privacy approval (approver and date) before allowing any student/member indexability; default `/anggota` (and member detail exposure) to `noindex` (without blocking `/anggota` from crawler inspection of `noindex` if `noindex` is relied upon) and decide `/divisi` privacy/indexability explicitly.
+- Update `public/robots.txt` with a `Sitemap:` directive and reconciled crawl rules, and implement database-driven `sitemap.xml` excluding private routes and unapproved student/member URLs, plus `noindex` handling for filtered/duplicate listing states.
 
 ### Issue #50 — Semantic HTML, Heading Hierarchy, Breadcrumbs, and Internal Linking
 
