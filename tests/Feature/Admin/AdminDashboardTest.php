@@ -211,3 +211,17 @@ test('dashboard executes a bounded number of queries without n plus one or finan
 
     expect(count($queries))->toBeLessThanOrEqual(8);
 });
+
+test('dashboard summary cards link to registered admin resource routes', function () {
+    $dashboardSource = file_get_contents(resource_path('js/pages/admin/dashboard.tsx'));
+
+    expect($dashboardSource)->not->toBeFalse()
+        ->and($dashboardSource)->toContain("from '@/routes/admin/divisions'")
+        ->and($dashboardSource)->toContain("from '@/routes/admin/members'")
+        ->and($dashboardSource)->toContain("from '@/routes/admin/news'")
+        ->and($dashboardSource)->toContain("from '@/routes/admin/gallery'")
+        ->and($dashboardSource)->toContain('divisionsIndex.url()')
+        ->and($dashboardSource)->toContain('membersIndex.url()')
+        ->and($dashboardSource)->toContain('newsIndex.url()')
+        ->and($dashboardSource)->toContain('galleryIndex.url()');
+});

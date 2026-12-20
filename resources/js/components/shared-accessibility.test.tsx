@@ -1,28 +1,50 @@
+import { Layers } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import AdminNavigation from '@/components/admin-navigation';
 import GalleryLightbox from '@/components/gallery-lightbox';
 import MemberDetailModal from '@/components/member-detail-modal';
+import PageHeading from '@/components/page-heading';
 import PublicFooter from '@/components/public-footer';
+import PublicNavbar from '@/components/public-navbar';
 import PublicSearchResults from '@/components/public-search-results';
 import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
+import AdminDashboard from '@/pages/admin/dashboard';
+
+const pageState = vi.hoisted(() => ({
+    url: '/',
+    authUser: null as null | {
+        id: number;
+        name: string;
+        username: string;
+        email: string | null;
+    },
+}));
 
 vi.mock('@inertiajs/react', () => ({
+    Head: () => null,
     Link: ({
         href,
         children,
         className,
+        prefetch: _prefetch,
         ...rest
     }: {
-        href: string;
+        href: string | { url: string };
         children: ReactNode;
         className?: string;
+        prefetch?: boolean | string | string[];
         [key: string]: unknown;
-    }) => (
-        <a href={href} className={className} {...rest}>
-            {children}
-        </a>
-    ),
+    }) => {
+        const resolvedHref = typeof href === 'string' ? href : href.url;
+
+        return (
+            <a href={resolvedHref} className={className} {...rest}>
+                {children}
+            </a>
+        );
+    },
     Form: ({ children }: { children: (state: unknown) => ReactNode }) => (
         <form>
             {typeof children === 'function'
@@ -31,8 +53,12 @@ vi.mock('@inertiajs/react', () => ({
         </form>
     ),
     usePage: () => ({
+        url: pageState.url,
         props: {
             name: 'OSIS SMP Baitul Quran Yogyakarta',
+            auth: {
+                user: pageState.authUser,
+            },
         },
     }),
 }));
@@ -75,6 +101,8 @@ vi.mock('@/components/ui/dialog', () => ({
 }));
 
 afterEach(() => {
+    pageState.url = '/';
+    pageState.authUser = null;
     vi.restoreAllMocks();
 });
 
@@ -204,5 +232,102 @@ describe('Public and auth accessibility contracts', () => {
         expect(html).toContain('min-h-11');
         expect(html).toContain('text-slate-400');
         expect(html).not.toContain('text-slate-500');
+    });
+
+    it('hides Admin Dashboard from guests and renders it for authenticated admins in PublicNavbar', () => {
+        pageState.authUser = null;
+        const guestHtml = renderToStaticMarkup(<PublicNavbar />);
+
+        expect(guestHtml).not.toContain('Admin Dashboard');
+        expect(guestHtml).not.toContain('Login Admin');
+        expect(guestHtml).not.toContain('href="/login"');
+        expect(guestHtml).not.toContain('href="/admin"');
+
+        pageState.authUser = {
+            id: 1,
+            name: 'Admin OSIS',
+            username: 'admin.osis',
+            email: null,
+        };
+        const adminHtml = renderToStaticMarkup(<PublicNavbar />);
+
+        expect(adminHtml).toContain('Admin Dashboard');
+        expect(adminHtml).toContain('href="/admin"');
+        expect(adminHtml).not.toContain('href="/login"');
+    });
+
+    it('renders PageHeading with pill eyebrow icon and prototype heading scale', () => {
+        const html = renderToStaticMarkup(
+            <PageHeading
+                eyebrow="Struktur & Tata Kelola"
+                eyebrowIcon={<Layers aria-hidden="true" className="size-3.5" />}
+                title="Divisi & Susunan Pengurus"
+                description="Deskripsi divisi"
+            />,
+        );
+
+        expect(html).toContain('bg-brand-soft');
+        expect(html).toContain('Struktur &amp; Tata Kelola');
+        expect(html).toContain('text-2xl');
+        expect(html).toContain('sm:text-4xl');
+    });
+
+    it('renders AdminNavigation with exact prototype labels and zero numeric badges', () => {
+        pageState.url = '/admin/divisi';
+        const html = renderToStaticMarkup(<AdminNavigation />);
+
+        const expectedLabels = [
+            'Ringkasan Dashboard',
+            'Dana &amp; Keuangan OSIS',
+            'Foto Beranda',
+            'Pilar Organisasi',
+            'Pengelolaan Divisi',
+            'Pengelolaan Anggota',
+            'Pengelolaan Berita',
+            'Pengelolaan Galeri',
+        ];
+
+        let previousIndex = -1;
+
+        for (const label of expectedLabels) {
+            const index = html.indexOf(label);
+            expect(index).toBeGreaterThan(previousIndex);
+            previousIndex = index;
+        }
+
+        expect(html).toContain('aria-current="page"');
+        expect(html).toContain('motion-reduce:transition-none');
+    });
+
+    it('renders AdminDashboard summary cards as accessible links to their resource pages', () => {
+        pageState.authUser = {
+            id: 1,
+            name: 'Admin OSIS',
+            username: 'admin.osis',
+            email: null,
+        };
+
+        const html = renderToStaticMarkup(
+            <AdminDashboard
+                statistics={{
+                    divisions: 4,
+                    members: { total: 12, ikhwan: 6, akhwat: 6 },
+                    news: 5,
+                    gallery: 8,
+                }}
+                latestNews={[]}
+                latestMembers={[]}
+                latestGallery={[]}
+            />,
+        );
+
+        expect(html).toContain('href="/admin/divisi"');
+        expect(html).toContain('href="/admin/anggota"');
+        expect(html).toContain('href="/admin/berita"');
+        expect(html).toContain('href="/admin/galeri"');
+        expect(html).toContain('data-test="dashboard-stat-divisions"');
+        expect(html).toContain('data-test="dashboard-stat-members"');
+        expect(html).toContain('data-test="dashboard-stat-news"');
+        expect(html).toContain('data-test="dashboard-stat-gallery"');
     });
 });

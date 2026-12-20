@@ -42,6 +42,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
     const user = auth.user;
     const activeItem = activeAdminNavigationItem(currentUrl);
+    const pagePath = currentUrl.split('?')[0].split('#')[0] || '/admin';
 
     // Close the overlay after every Inertia navigation, including back/forward.
     useEffect(() => {
@@ -64,7 +65,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                 <div className="flex items-center gap-3 px-6 py-6">
                     <BrandMark decorative className="size-10 shrink-0" />
                     <div className="min-w-0">
-                        <p className="truncate font-display text-sm font-extrabold text-slate-900">
+                        <p className="truncate font-display text-sm font-bold text-slate-900">
                             {name}
                         </p>
                         <p className="text-[10px] font-semibold tracking-wider text-brand uppercase">
@@ -137,7 +138,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                                             className="size-9 shrink-0"
                                         />
                                         <div className="min-w-0">
-                                            <p className="truncate font-display text-sm font-extrabold text-slate-900">
+                                            <p className="truncate font-display text-sm font-bold text-slate-900">
                                                 {name}
                                             </p>
                                             <p className="text-[10px] font-semibold tracking-wider text-brand uppercase">
@@ -265,7 +266,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                     tabIndex={-1}
                     className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-8"
                 >
-                    {children}
+                    <div
+                        key={pagePath}
+                        className="animate-admin-page-enter motion-reduce:animate-none"
+                    >
+                        {children}
+                    </div>
                 </main>
             </div>
         </div>

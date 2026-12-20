@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Menu, Search, X } from 'lucide-react';
+import { Menu, Search, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FocusEvent } from 'react';
 import BrandMark from '@/components/brand-mark';
@@ -18,6 +18,7 @@ import {
     formatSearchAnnouncement,
 } from '@/lib/public-search';
 import { cn } from '@/lib/utils';
+import { dashboard } from '@/routes/admin';
 
 export default function PublicNavbar() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -36,6 +37,7 @@ export default function PublicNavbar() {
     const { props, url } = usePage();
     const { isCurrentOrParentUrl, isCurrentUrl } = useCurrentUrl();
 
+    const isAuthenticatedAdmin = props.auth?.user != null;
     const searchIndex = props.publicSearch ?? EMPTY_PUBLIC_SEARCH_INDEX;
 
     const searchResults = useMemo(
@@ -234,32 +236,64 @@ export default function PublicNavbar() {
                     )}
                 </div>
 
-                <nav
-                    aria-label="Navigasi utama"
-                    className="hidden items-center gap-1 lg:flex"
-                >
-                    {publicNavigation.map((item) => {
-                        const active = isActive(item.href);
+                <div className="hidden items-center gap-1 lg:flex">
+                    <nav
+                        aria-label="Navigasi utama"
+                        className={cn(
+                            'flex items-center gap-1',
+                            isAuthenticatedAdmin && 'mr-3',
+                        )}
+                    >
+                        {publicNavigation.map((item) => {
+                            const active = isActive(item.href);
 
-                        return (
-                            <Link
-                                key={item.href}
-                                href={item.href}
-                                aria-current={active ? 'page' : undefined}
-                                className={cn(
-                                    'inline-flex min-h-11 items-center rounded-full px-4 py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-brand/30',
-                                    active
-                                        ? 'bg-brand-soft font-semibold text-brand-hover'
-                                        : 'text-slate-600 hover:bg-slate-50 hover:text-ink',
-                                )}
-                            >
-                                {item.label}
-                            </Link>
-                        );
-                    })}
-                </nav>
+                            return (
+                                <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    aria-current={active ? 'page' : undefined}
+                                    className={cn(
+                                        'inline-flex min-h-11 items-center rounded-full px-4 py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-brand/30',
+                                        active
+                                            ? 'bg-brand-soft font-semibold text-brand-hover'
+                                            : 'text-slate-600 hover:bg-slate-50 hover:text-ink',
+                                    )}
+                                >
+                                    {item.label}
+                                </Link>
+                            );
+                        })}
+                    </nav>
+
+                    {isAuthenticatedAdmin && (
+                        <Link
+                            href={dashboard()}
+                            data-test="public-admin-dashboard-link"
+                            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-all outline-none hover:bg-brand-hover focus-visible:ring-3 focus-visible:ring-brand/40"
+                        >
+                            <ShieldCheck
+                                aria-hidden="true"
+                                className="size-3.5"
+                            />
+                            <span>Admin Dashboard</span>
+                        </Link>
+                    )}
+                </div>
 
                 <div className="flex shrink-0 items-center gap-1 lg:hidden">
+                    {isAuthenticatedAdmin && (
+                        <Link
+                            href={dashboard()}
+                            data-test="public-tablet-admin-dashboard-link"
+                            className="hidden min-h-11 items-center gap-1.5 rounded-full bg-brand px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors outline-none hover:bg-brand-hover focus-visible:ring-3 focus-visible:ring-brand/40 sm:inline-flex"
+                        >
+                            <ShieldCheck
+                                aria-hidden="true"
+                                className="size-3.5"
+                            />
+                            <span>Admin Dashboard</span>
+                        </Link>
+                    )}
                     <button
                         ref={mobileSearchTriggerRef}
                         type="button"
@@ -336,6 +370,22 @@ export default function PublicNavbar() {
                                     </li>
                                 );
                             })}
+                            {isAuthenticatedAdmin && (
+                                <li className="col-span-2">
+                                    <Link
+                                        href={dashboard()}
+                                        data-test="public-mobile-admin-dashboard-link"
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors outline-none hover:bg-brand-hover focus-visible:ring-3 focus-visible:ring-brand/40 sm:text-sm"
+                                    >
+                                        <ShieldCheck
+                                            aria-hidden="true"
+                                            className="size-4"
+                                        />
+                                        <span>Admin Dashboard</span>
+                                    </Link>
+                                </li>
+                            )}
                         </ul>
                     </nav>
                 </div>

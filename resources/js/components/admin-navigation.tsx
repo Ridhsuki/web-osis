@@ -57,7 +57,7 @@ export default function AdminNavigation({ onNavigate }: AdminNavigationProps) {
                                     prefetch
                                     aria-current={isActive ? 'page' : undefined}
                                     className={cn(
-                                        'flex min-h-11 items-center gap-3 rounded-2xl px-4 py-3 text-xs font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-brand/40 focus-visible:ring-offset-2',
+                                        'flex min-h-11 items-center gap-3 rounded-2xl px-4 py-3 text-xs font-semibold transition-all duration-200 outline-none focus-visible:ring-3 focus-visible:ring-brand/40 focus-visible:ring-offset-2 motion-reduce:transition-none',
                                         isActive
                                             ? 'bg-brand text-white shadow-sm shadow-blue-600/20'
                                             : 'text-slate-600 hover:bg-surface hover:text-slate-900',

@@ -28,7 +28,7 @@ export default function AuthCardLayout({
                             <BrandMark className="size-full" />
                         </div>
                         <div className="min-w-0 leading-tight">
-                            <span className="block truncate text-sm font-extrabold tracking-tight text-slate-900 sm:text-base">
+                            <span className="block truncate font-display text-sm font-extrabold tracking-tight text-slate-900 sm:text-base">
                                 OSIS SMP BQ
                                 <span className="text-[#0066FF]">.</span>
                             </span>
@@ -51,7 +51,7 @@ export default function AuthCardLayout({
                             </span>
                         )}
                         {title && (
-                            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                            <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900">
                                 {title}
                             </h1>
                         )}

@@ -135,10 +135,36 @@
 
     html {
         scroll-behavior: smooth;
+        font-synthesis-weight: none;
     }
 
     body {
         @apply bg-background text-foreground;
+    }
+
+    ::selection {
+        background-color: #dbeafe;
+        color: var(--color-ink);
+    }
+
+    input,
+    select,
+    textarea,
+    [type='checkbox'],
+    [type='radio'] {
+        accent-color: var(--color-brand);
+    }
+
+    :where(select) {
+        border-color: var(--color-border);
+        background-color: var(--color-background);
+        color: var(--color-ink);
+    }
+
+    :where(select):focus-visible {
+        border-color: var(--color-brand);
+        outline: 2px solid rgb(0 102 255 / 0.25);
+        outline-offset: 1px;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -154,5 +180,23 @@
             transition-duration: 0.01ms !important;
             scroll-behavior: auto !important;
         }
+    }
+}
+
+@keyframes adminPageEnter {
+    0% {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .animate-admin-page-enter {
+        animation: adminPageEnter 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
 }

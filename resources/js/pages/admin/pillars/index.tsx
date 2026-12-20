@@ -329,7 +329,7 @@ export default function AdminPillarsIndex({
                         <p className="text-xs font-semibold text-brand">
                             Nilai Organisasi
                         </p>
-                        <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                        <h1 className="mt-1 font-display text-xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
                             Kelola Pilar
                         </h1>
                         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">

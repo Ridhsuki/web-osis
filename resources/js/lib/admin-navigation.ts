@@ -32,58 +32,58 @@ export type AdminNavigationItem = {
 };
 
 /**
- * Canonical admin navigation approved in issue #32, in prototype order.
+ * Canonical admin navigation matching the prototype labels and order.
  *
  * All eight admin modules resolve to their authenticated live pages.
  */
 export const adminNavigation: AdminNavigationItem[] = [
     {
-        label: 'Beranda',
+        label: 'Ringkasan Dashboard',
         description: 'Ringkasan dashboard dan aktivitas terbaru',
         icon: LayoutDashboard,
         href: dashboard.url(),
     },
     {
-        label: 'Beranda Media',
+        label: 'Dana & Keuangan OSIS',
+        description: 'Pemasukan, pengeluaran, dan saldo',
+        icon: Wallet,
+        href: financeIndex.url(),
+    },
+    {
+        label: 'Foto Beranda',
         description: 'Foto hero dan banner beranda',
         icon: Camera,
         href: homepageMediaIndex.url(),
     },
     {
-        label: 'Pilar',
+        label: 'Pilar Organisasi',
         description: 'Pilar organisasi dan urutannya',
         icon: Sparkles,
         href: pillarsIndex.url(),
     },
     {
-        label: 'Divisi',
+        label: 'Pengelolaan Divisi',
         description: 'Struktur divisi organisasi',
         icon: Layers,
         href: divisionsIndex.url(),
     },
     {
-        label: 'Anggota',
+        label: 'Pengelolaan Anggota',
         description: 'Direktori pengurus OSIS',
         icon: Users,
         href: membersIndex.url(),
     },
     {
-        label: 'Berita',
+        label: 'Pengelolaan Berita',
         description: 'Artikel dan publikasi kegiatan',
         icon: Newspaper,
         href: newsIndex.url(),
     },
     {
-        label: 'Galeri',
+        label: 'Pengelolaan Galeri',
         description: 'Dokumentasi visual kegiatan',
         icon: ImageIcon,
         href: galleryIndex.url(),
-    },
-    {
-        label: 'Dana OSIS',
-        description: 'Pemasukan, pengeluaran, dan saldo',
-        icon: Wallet,
-        href: financeIndex.url(),
     },
 ];
 

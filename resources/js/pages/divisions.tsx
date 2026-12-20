@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Layers, Users } from 'lucide-react';
 import { useRef, useState } from 'react';
 import FadeUp from '@/components/fade-up';
 import MemberCard from '@/components/member-card';
@@ -141,12 +141,20 @@ export default function Divisions({ divisions, pagination }: DivisionsProps) {
 
             <div className="bg-white py-8 sm:py-16">
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <PageHeading
-                        eyebrow="Struktur & Tata Kelola"
-                        title="Divisi & Susunan Pengurus"
-                        description="Seluruh divisi diurutkan berdasarkan hierarki tata kelola organisasi beserta anggota ikhwan dan akhwat yang tergabung di dalamnya."
-                        className="mb-8 sm:mb-12"
-                    />
+                    <FadeUp>
+                        <PageHeading
+                            eyebrow="Struktur & Tata Kelola"
+                            eyebrowIcon={
+                                <Layers
+                                    aria-hidden="true"
+                                    className="size-3.5"
+                                />
+                            }
+                            title="Divisi & Susunan Pengurus"
+                            description="Seluruh divisi diurutkan berdasarkan hierarki tata kelola organisasi beserta anggota ikhwan dan akhwat yang tergabung di dalamnya."
+                            className="mb-8 sm:mb-12"
+                        />
+                    </FadeUp>
 
                     {divisions.length === 0 ? (
                         <div className="rounded-3xl border border-dashed border-slate-200 p-12 text-center">
