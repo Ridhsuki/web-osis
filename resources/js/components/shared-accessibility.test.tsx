@@ -5,11 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AdminNavigation from '@/components/admin-navigation';
 import GalleryLightbox from '@/components/gallery-lightbox';
 import MemberDetailModal from '@/components/member-detail-modal';
+import { NavUser } from '@/components/nav-user';
 import PageHeading from '@/components/page-heading';
 import PublicFooter from '@/components/public-footer';
 import PublicNavbar from '@/components/public-navbar';
 import PublicSearchResults from '@/components/public-search-results';
 import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
+import { SidebarProvider } from '@/components/ui/sidebar';
 import AdminDashboard from '@/pages/admin/dashboard';
 
 const pageState = vi.hoisted(() => ({
@@ -297,6 +299,23 @@ describe('Public and auth accessibility contracts', () => {
 
         expect(html).toContain('aria-current="page"');
         expect(html).toContain('motion-reduce:transition-none');
+    });
+
+    it('marks the decorative sidebar account menu chevron as hidden from assistive technology', () => {
+        pageState.authUser = {
+            id: 1,
+            name: 'Admin OSIS',
+            username: 'admin.osis',
+            email: null,
+        };
+        const html = renderToStaticMarkup(
+            <SidebarProvider>
+                <NavUser />
+            </SidebarProvider>,
+        );
+
+        expect(html).toContain('data-test="sidebar-menu-button"');
+        expect(html).toContain('aria-hidden="true"');
     });
 
     it('renders AdminDashboard summary cards as accessible links to their resource pages', () => {

@@ -995,7 +995,7 @@ export default function AdminMembersIndex({
                         </div>
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="grid gap-1.5">
+                            <div className="grid grid-cols-1 gap-1.5">
                                 <Label
                                     htmlFor="member-division"
                                     className="text-xs font-semibold text-slate-700"
@@ -1037,7 +1037,7 @@ export default function AdminMembersIndex({
                                 />
                             </div>
 
-                            <div className="grid gap-1.5">
+                            <div className="grid grid-cols-1 gap-1.5">
                                 <Label
                                     htmlFor="member-gender"
                                     className="text-xs font-semibold text-slate-700"
