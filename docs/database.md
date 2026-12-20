@@ -5,20 +5,12 @@ environment variables only; switching between MySQL and SQLite requires no sourc
 
 ## Development (MySQL / MariaDB)
 
-`.env.example` defaults to the `mysql` connection:
+`.env.example` defaults to the `mysql` connection (`DB_CONNECTION=mysql`,
+`DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=web_osis`,
+`DB_CHARSET=utf8mb4`, `DB_COLLATION=utf8mb4_unicode_ci`).
 
-```dotenv
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=web_osis
-DB_USERNAME=
-DB_PASSWORD=
-DB_CHARSET=utf8mb4
-DB_COLLATION=utf8mb4_unicode_ci
-```
-
-Fill in `DB_USERNAME` and `DB_PASSWORD` locally, then run:
+Copy `.env.example` to `.env` and configure `DB_USERNAME` and `DB_PASSWORD` in your
+local `.env` file. Do not commit real credentials. Then run:
 
 ```bash
 php artisan migrate
