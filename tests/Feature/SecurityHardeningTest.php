@@ -294,3 +294,92 @@ test('frontend source renders user content without raw html except trusted serve
         ->not->toContain('onload=')
         ->not->toContain('foreignObject');
 });
+
+test('session configuration and response cookies enforce http_only, same_site lax, json serialization, and configurable secure flag', function () {
+    expect(config('session.http_only'))->toBeTrue()
+        ->and(config('session.same_site'))->toBe('lax')
+        ->and(config('session.serialization'))->toBe('json')
+        ->and(config('session.path'))->toBe('/');
+
+    $sessionCookieName = (string) config('session.cookie');
+
+    $localResponse = $this->get(route('home'));
+    $localResponse->assertOk();
+
+    $localCookie = collect($localResponse->headers->getCookies())
+        ->first(fn ($cookie): bool => $cookie->getName() === $sessionCookieName);
+
+    expect($localCookie)->not->toBeNull()
+        ->and($localCookie?->isHttpOnly())->toBeTrue()
+        ->and($localCookie?->getSameSite())->toBe('lax');
+
+    config(['session.secure' => true]);
+
+    $productionResponse = $this->get(route('home'));
+    $productionResponse->assertOk();
+
+    $productionCookie = collect($productionResponse->headers->getCookies())
+        ->first(fn ($cookie): bool => $cookie->getName() === $sessionCookieName);
+
+    expect($productionCookie)->not->toBeNull()
+        ->and($productionCookie?->isSecure())->toBeTrue()
+        ->and($productionCookie?->isHttpOnly())->toBeTrue()
+        ->and($productionCookie?->getSameSite())->toBe('lax');
+});
+
+test('private local storage serve and upload routes reject unsigned requests', function () {
+    $this->get('/storage/private-secret.txt')
+        ->assertForbidden();
+
+    $this->put('/storage/private-secret.txt', [
+        'file' => 'malicious',
+    ])->assertForbidden();
+});
+
+test('two factor management endpoints reject guests and require password confirmation for authenticated users', function (string $method, string $routeName) {
+    $this->call($method, route($routeName))
+        ->assertRedirect(route('login'));
+
+    $user = User::factory()->withoutEmail()->create();
+
+    $this->actingAs($user)
+        ->call($method, route($routeName))
+        ->assertRedirect(route('password.confirm'));
+})->with([
+    'enable two factor' => ['POST', 'two-factor.enable'],
+    'confirm two factor' => ['POST', 'two-factor.confirm'],
+    'disable two factor' => ['DELETE', 'two-factor.disable'],
+    'qr code' => ['GET', 'two-factor.qr-code'],
+    'secret key' => ['GET', 'two-factor.secret-key'],
+    'recovery codes' => ['GET', 'two-factor.recovery-codes'],
+    'regenerate recovery codes' => ['POST', 'two-factor.regenerate-recovery-codes'],
+]);
+
+test('all mutating application routes use the web middleware group with csrf protection', function () {
+    $webMiddleware = $this->app->make(Kernel::class)->getMiddlewareGroups()['web'] ?? [];
+
+    expect($webMiddleware)->toContain(PreventRequestForgery::class);
+
+    $mutatingRoutes = collect(app('router')->getRoutes()->getRoutes())
+        ->filter(function ($route): bool {
+            $methods = array_diff($route->methods(), ['GET', 'HEAD', 'OPTIONS']);
+
+            if ($methods === []) {
+                return false;
+            }
+
+            $uri = $route->uri();
+
+            return ! str_starts_with($uri, '_boost/')
+                && ! str_starts_with($uri, '_inertia/')
+                && $route->getName() !== 'storage.local.upload';
+        })
+        ->values();
+
+    expect($mutatingRoutes)->not->toBeEmpty();
+
+    foreach ($mutatingRoutes as $route) {
+        expect($route->gatherMiddleware())->toContain('web')
+            ->and($route->excludedMiddleware())->not->toContain(PreventRequestForgery::class);
+    }
+});
