@@ -96,10 +96,9 @@ SESSION_DOMAIN=null
 
 ## Dependency planning note (`#43`, `#6`, `#55`)
 
-- `#55` (shared-hosting production setup) is currently blocked by `#43` and Epic `#6`, while findings `R2`–`R5` cannot be verified until the `#55` environment exists.
-- **Recommended split for owner review (not applied automatically):**
-    1. Keep `#43` open for owner disposition of `R2`–`R5`; repository-level `R1` (dedicated Git history secret scan) is now `VERIFIED`.
-    2. Separate repository-level and pre-production code/config hardening (`#43` + Epic `#6`) from post-deploy runtime verification (`R2`–`R5`), tracking `R2`–`R5` directly under `#55`'s post-deploy smoke test and URL probe checklist (or a dedicated post-deploy verification issue) so `#43` and `#6` do not circularly block `#55`.
+- The dependency cycle was resolved in Phase 44: `#55` is no longer blocked by `#43` or Epic `#6`. Production runtime verification `R2`–`R5` is tracked directly in `#55`; `#43` keeps repository and pre-production security scope and owner sign-off.
+- `#56` and `#57` remain blocked by `#55`. `#58` is blocked by `#55`, `#56`, `#57`, `#43`, and `#44`.
+- `R2`–`R5` stay `NOT VERIFIED` until they are executed against the real production host. Local tests and repository configuration do not satisfy them.
 
 ## Regression test coverage
 
