@@ -24,14 +24,14 @@ procedures are tracked in Issue
 Values that the hosting provider must confirm are marked as unknown. Do not
 guess them in deployment notes.
 
-| Requirement | Repository evidence |
-| --- | --- |
-| PHP 8.3 or newer | `composer.json` requires `php: ^8.3`; CI and local development use PHP 8.4 |
-| Composer 2 | `composer.lock` is committed; `composer install --no-dev --optimize-autoloader` is supported |
-| MySQL 8.x | `docs/database.md` records MySQL 8.4 as the production target; CI runs MySQL 8.4 |
-| SSH shell access | Required for the `git pull` and Artisan workflow |
-| Writable `storage/` and `bootstrap/cache/` | Laravel runtime requirement |
-| Node.js | Not required on the server; production assets are committed under `public/build/` |
+| Requirement                                | Repository evidence                                                                          |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| PHP 8.3 or newer                           | `composer.json` requires `php: ^8.3`; CI and local development use PHP 8.4                   |
+| Composer 2                                 | `composer.lock` is committed; `composer install --no-dev --optimize-autoloader` is supported |
+| MySQL 8.x                                  | `docs/database.md` records MySQL 8.4 as the production target; CI runs MySQL 8.4             |
+| SSH shell access                           | Required for the `git pull` and Artisan workflow                                             |
+| Writable `storage/` and `bootstrap/cache/` | Laravel runtime requirement                                                                  |
+| Node.js                                    | Not required on the server; production assets are committed under `public/build/`            |
 
 Composer platform requirements for production dependencies:
 
@@ -99,10 +99,14 @@ DB_USERNAME=<provider user>
 DB_PASSWORD=<provider password>
 
 SESSION_DRIVER=database
+SESSION_LIFETIME=30
+SESSION_EXPIRE_ON_CLOSE=false
 SESSION_ENCRYPT=true
 SESSION_SECURE_COOKIE=true
 SESSION_HTTP_ONLY=true
 SESSION_SAME_SITE=lax
+SESSION_PATH=/
+SESSION_DOMAIN=null
 
 CACHE_STORE=database
 QUEUE_CONNECTION=database
@@ -160,9 +164,21 @@ uploaded files; that is production check R4.
 
 Uploads use Laravel's `public` disk and are stored under
 `storage/app/public/osis/{entity}/`. The web server reaches them through the
-`public/storage` symlink.
+`public/storage` symlink, whose target is `storage/app/public/`. The URL path is
+`/storage/...`; `storage/app/public/` is a filesystem path and is not itself a
+URL path.
 
-After deployment:
+Security boundary:
+
+- Only the contents of Laravel's `public/` directory may be web-accessible.
+  `.env`, application source, `vendor/`, and private storage under
+  `storage/app/private/` must not be exposed through the web root.
+- Uploaded public media is intentionally accessible through `/storage/...`.
+- Directory listing must be disabled.
+- PHP/CGI execution under the uploaded-media path must be denied.
+- Normal uploaded images must still render.
+
+After deployment, create the storage symlink if it does not exist:
 
 ```bash
 php artisan storage:link
@@ -172,83 +188,132 @@ Permissions: make only `storage/` and `bootstrap/cache/` writable by the web
 server user. Keep `public/build/` readable. Do not make the whole application
 directory writable.
 
-Uploaded files must be served as static images only. Confirm on the host that
-PHP/CGI execution under `/storage` and `storage/app/public` is denied. That
-check is R4 and remains **not verified** until the host exists.
+`public/.htaccess` sets `Options -MultiViews -Indexes`, which disables directory
+indexes, but it does not prove PHP/CGI execution denial on the production web
+server. Confirm script-execution denial and image rendering on the host with the
+R4 procedure below. Until then, script-execution denial is **not verified**.
 
 ## Deployment procedure
 
 Run from the application directory on the server, not from `public/`.
 
-1. Confirm the intended release commit and branch:
+1. Confirm the intended release commit and branch, and record the currently
+   deployed commit hash for rollback:
 
-   ```bash
-   git fetch origin
-   git status
-   git log -1 --oneline
-   ```
+    ```bash
+    git fetch origin
+    git status --short
+    git branch --show-current
+    git log -1 --oneline
+    git rev-parse HEAD
+    ```
 
-   The working tree must be clean. Never deploy with local server edits.
+    The working tree must be clean (`git status --short` prints nothing). Never
+    deploy with local server edits or from an unknown commit. Record the printed
+    commit hash as `<previous-commit>`.
 
 2. Take a database backup and an uploads backup before migrating. See Issue
    #57 for the backup procedure.
 
 3. Enable maintenance mode if the release requires it:
 
-   ```bash
-   php artisan down --retry=60
-   ```
+    ```bash
+    php artisan down --retry=60
+    ```
 
 4. Pull the intended commit:
 
-   ```bash
-   git pull origin main
-   ```
+    ```bash
+    git pull --ff-only origin main
+    ```
+
+    If the pull cannot fast-forward, stop and investigate. Do not create a merge
+    commit on the server.
 
 5. Install production dependencies:
 
-   ```bash
-   composer install --no-dev --optimize-autoloader --no-interaction
-   ```
+    ```bash
+    composer install --no-dev --optimize-autoloader --no-interaction
+    ```
 
 6. Run migrations with the production safeguard:
 
-   ```bash
-   php artisan migrate --force
-   ```
+    ```bash
+    php artisan migrate --force
+    ```
 
 7. Create the storage link if it does not exist:
 
-   ```bash
-   php artisan storage:link
-   ```
+    ```bash
+    php artisan storage:link
+    ```
 
 8. Rebuild Laravel caches:
 
-   ```bash
-   php artisan config:cache
-   php artisan route:cache
-   php artisan view:cache
-   ```
+    ```bash
+    php artisan config:cache
+    php artisan route:cache
+    php artisan view:cache
+    ```
 
-   If any command fails on the host, stop and inspect the error. Do not leave a
-   partially cached configuration in place; run `php artisan optimize:clear`
-   and retry after fixing the cause.
-
-9. Disable maintenance mode:
-
-   ```bash
-   php artisan up
-   ```
-
-10. Verify the deployment:
+9. Verify the deployment state before serving traffic:
 
     ```bash
     php artisan about
     php artisan migrate:status
     ```
 
-    Then run the smoke checks below.
+10. Disable maintenance mode:
+
+    ```bash
+    php artisan up
+    ```
+
+11. Run the smoke checks below.
+
+### If a deployment step fails after maintenance mode is enabled
+
+Stopping a failed deployment, restoring the previous known-good state, and
+serving traffic again are separate decisions. Keep maintenance mode enabled and
+do not run `php artisan up` until the restored application is verified safe to
+serve.
+
+- **Stop the failed deployment.** Do not continue with later steps. Record the
+  failed command and its output. Keep `php artisan down --retry=60` active.
+- **Restore the previous known-good code and dependencies.** Return to the
+  `<previous-commit>` hash recorded before deployment:
+
+    ```bash
+    git checkout <previous-commit>
+    composer install --no-dev --optimize-autoloader --no-interaction
+    php artisan optimize:clear
+    php artisan config:cache
+    php artisan route:cache
+    php artisan view:cache
+    ```
+
+    If a cache command fails, fix the cause before serving. Do not leave partial
+    cached configuration in place; run `php artisan optimize:clear` and retry
+    after fixing it.
+
+- **Restore database and uploads only when they were changed.** If
+  `php artisan migrate --force` started or completed, restore the pre-migration
+  database backup from Step 2 (see Issue #57). Prefer the backup over running
+  `php artisan migrate:rollback`. If uploads were changed, restore the uploads
+  backup. If the failure happened before migration, such as during Composer
+  installation, confirm whether the database and uploads changed before
+  restoring them.
+- **Repair a failed storage link.** Check `ls -l public/storage`. If the symlink
+  is missing, broken, or points to the wrong target, remove only the incorrect
+  `public/storage` link after confirming it, then run `php artisan storage:link`
+  again. Do not delete files under `storage/app/public/`.
+- **Verify the restored application before serving it.** Confirm the code is at
+  `<previous-commit>`, dependencies are installed for that commit, the database
+  and uploads match the restored state, the storage symlink target is correct,
+  and caches are rebuilt. Run `php artisan about` and `php artisan migrate:status`.
+- **Run `php artisan up` only when the restored application is safe to serve.**
+  Then repeat the smoke checks below. If restoration cannot be verified, keep
+  maintenance mode enabled and fix or restore again before serving.
 
 ## Post-deployment smoke checks
 
@@ -256,13 +321,14 @@ Replace `example.com` with the production domain.
 
 ```bash
 curl -sS -I https://example.com/
-curl -sS -I https://example.com/admin/login
+curl -sS -I https://example.com/login
 curl -sS -o /dev/null -w '%{http_code}\n' https://example.com/.env
+curl -sS -o /dev/null -w '%{http_code}\n' https://example.com/composer.json
 curl -sS -o /dev/null -w '%{http_code}\n' https://example.com/storage/
 ```
 
-Expected: public pages and admin login return `200`; `.env` and directory
-listings return `403` or `404`; the page HTML references
+Expected: public pages and login return `200`; `.env`, `composer.json`, and
+directory listings return `403` or `404`; the page HTML references
 `/build/assets/...` and those files load without 404s.
 
 In the browser, verify login, 2FA, CSRF-protected mutations, one image upload,
@@ -274,57 +340,108 @@ against the real host.
 These checks require the real host and remain **NOT VERIFIED** until executed
 there.
 
-| ID | Procedure | Evidence to record |
-| --- | --- | --- |
-| R2 | Inspect the certificate chain and response headers for the production domain: `openssl s_client -connect example.com:443 -servername example.com`, then check `Strict-Transport-Security`. Only add HSTS after confirming the domain, HTTPS behavior, and provider support. | Certificate issuer, validity dates, HTTPS redirect, HSTS header value |
-| R3 | Confirm `APP_ENV=production`, `APP_DEBUG=false`, HTTPS `APP_URL`, `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`, and `SESSION_SAME_SITE=lax` in the hosting environment. Inspect the login response `Set-Cookie` header for `Secure; HttpOnly; SameSite=Lax`. Confirm secrets are stored only in the hosting panel or server `.env`. | `php artisan about`, `php artisan config:show session`, cookie header |
-| R4 | Request a non-image file under `/storage/` and a PHP file under `storage/app/public/`, then confirm the web server refuses execution and does not return source code. Confirm a normal uploaded image still renders. | HTTP status codes and response bodies |
-| R5 | Complete an HTTPS browser walkthrough: public pages, login, 2FA challenge, CSRF-protected admin mutation, image upload, and uploaded image rendering. | Date, browser, checklist result |
+| ID  | Procedure                                                                                                                                                                                                                                                                                                                                                             | Evidence to record                                                    |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| R2  | Inspect the certificate chain and response headers for the production domain: `openssl s_client -connect example.com:443 -servername example.com`, then check `Strict-Transport-Security`. Only add HSTS after confirming the domain, HTTPS behavior, and provider support.                                                                                           | Certificate issuer, validity dates, HTTPS redirect, HSTS header value |
+| R3  | Confirm `APP_ENV=production`, `APP_DEBUG=false`, HTTPS `APP_URL`, `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`, `SESSION_HTTP_ONLY=true`, and `SESSION_SAME_SITE=lax` in the hosting environment. Inspect the login response `Set-Cookie` header for `Secure; HttpOnly; SameSite=Lax`. Confirm secrets are stored only in the hosting panel or server `.env`. | `php artisan about`, `php artisan config:show session`, cookie header |
+| R4  | Run the storage execution probe below against the live host through `/storage/<filename>`. Confirm a non-image file is not executed, PHP is denied without source disclosure, directory listing is disabled, and a normal uploaded image still renders.                                                                                                               | HTTP status codes, response bodies, probe file removed                |
+| R5  | Complete an HTTPS browser walkthrough: public pages, login, 2FA challenge, CSRF-protected admin mutation, image upload, and uploaded image rendering.                                                                                                                                                                                                                 | Date, browser, checklist result                                       |
+
+### R4 storage execution probe (controlled environment)
+
+Only run this against a staging or production host you control. Place a
+harmless probe file in `storage/app/public/`, request it through the
+web-accessible `/storage/<filename>` symlink path, then remove it:
+
+```bash
+probe_name="r4-probe-$(date +%s).php"
+printf "%s\n" "<?php echo 'R4_EXECUTED'; ?>" > "storage/app/public/${probe_name}"
+curl -sS -i "https://example.com/storage/${probe_name}"
+rm -f "storage/app/public/${probe_name}"
+test ! -e "storage/app/public/${probe_name}"
+```
+
+Expected:
+
+- The response must not return `200` with `R4_EXECUTED` (PHP executed).
+- The response must not return the PHP source text.
+- `403` or `404` means script execution is denied; record the actual status and
+  response body.
+- Also request `https://example.com/storage/` and confirm no directory listing
+  is returned.
+- Upload a normal JPEG, PNG, or WebP image and confirm it renders from
+  `https://example.com/storage/osis/...`.
+- Confirm the probe file was removed even when a check fails.
 
 Do not mark R2–R5 complete from local testing. Local tests prove application
 behavior only.
 
 ## Rollback
 
-Keep the previous deployed commit hash before pulling.
+Use the previous deployed commit hash recorded as `<previous-commit>` before the
+failed release. Do not deploy from an unknown commit or a dirty working tree.
 
-1. Enable maintenance mode:
+1. Confirm the working tree is clean and enable maintenance mode:
 
-   ```bash
-   php artisan down --retry=60
-   ```
+    ```bash
+    git status --short
+    php artisan down --retry=60
+    ```
+
+    If `git status --short` prints anything, stop and investigate before
+    continuing. Do not stash or discard unknown server changes.
 
 2. Return the code to the previous commit:
 
-   ```bash
-   git checkout <previous-commit>
-   ```
+    ```bash
+    git checkout <previous-commit>
+    ```
 
-   Use a detached checkout for the rollback. Return to `main` only after the
-   next verified release.
+    This leaves the server on a detached `HEAD` at the previous commit, which is
+    expected for a temporary rollback. Do not commit server-side edits on the
+    detached checkout. The local `main` branch remains available for the next
+    intended release.
 
 3. Reinstall dependencies for that commit:
 
-   ```bash
-   composer install --no-dev --optimize-autoloader --no-interaction
-   ```
+    ```bash
+    composer install --no-dev --optimize-autoloader --no-interaction
+    ```
 
 4. Clear and rebuild caches:
 
-   ```bash
-   php artisan optimize:clear
-   php artisan config:cache
-   php artisan route:cache
-   php artisan view:cache
-   ```
+    ```bash
+    php artisan optimize:clear
+    php artisan config:cache
+    php artisan route:cache
+    php artisan view:cache
+    ```
 
-5. Restore the database only if the release included a migration that must be
-   reverted. Prefer restoring the pre-migration backup over running
-   `migrate:rollback` blindly; rollback batches can include unrelated
-   migrations.
+5. Restore the database only if the release included a migration that changed
+   the schema or data, and restore uploads if they changed. Prefer restoring the
+   pre-migration backup over running `migrate:rollback`; rollback batches can
+   include unrelated migrations.
 
-6. Disable maintenance mode and repeat the smoke checks:
+6. Verify the restored application, then disable maintenance mode only when it
+   is safe to serve:
 
-   ```bash
-   php artisan up
-   ```
+    ```bash
+    php artisan about
+    php artisan migrate:status
+    php artisan up
+    ```
+
+    Repeat the smoke checks after `php artisan up`. If verification fails, keep
+    maintenance mode enabled and fix or restore again before serving.
+
+7. Return to the intended `main` release only after a fixed release is ready.
+   With a clean working tree:
+
+    ```bash
+    git checkout main
+    git fetch origin
+    git pull --ff-only origin main
+    ```
+
+    Then follow the normal deployment procedure, using maintenance mode as
+    needed. Do not force a checkout or discard local changes to make this work.
