@@ -1,9 +1,20 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowRight, ImageIcon, Layers, Newspaper, Users } from 'lucide-react';
+import {
+    ArrowRight,
+    ArrowUpRight,
+    ImageIcon,
+    Layers,
+    Newspaper,
+    Users,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import SmartImage from '@/components/smart-image';
 import { adminQuickActions } from '@/lib/admin-navigation';
 import { cn } from '@/lib/utils';
+import { index as divisionsIndex } from '@/routes/admin/divisions';
+import { index as galleryIndex } from '@/routes/admin/gallery';
+import { index as membersIndex } from '@/routes/admin/members';
+import { index as newsIndex } from '@/routes/admin/news';
 
 type DashboardStatistics = {
     divisions: number;
@@ -52,6 +63,8 @@ type StatisticCard = {
     value: number;
     description: string;
     icon: LucideIcon;
+    href: string;
+    testId: string;
 };
 
 function StatisticSummaryCard({
@@ -59,18 +72,31 @@ function StatisticSummaryCard({
     value,
     description,
     icon: Icon,
+    href,
+    testId,
 }: StatisticCard) {
     return (
-        <div className="rounded-3xl border border-slate-200/70 bg-white p-6">
-            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                <Icon className="size-5" aria-hidden="true" />
+        <Link
+            href={href}
+            prefetch
+            data-test={testId}
+            className="group block rounded-3xl border border-slate-200/70 bg-white p-6 transition-all outline-none hover:border-brand/40 hover:shadow-md focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none"
+        >
+            <div className="mb-4 flex items-center justify-between">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                    <Icon className="size-5" aria-hidden="true" />
+                </div>
+                <ArrowUpRight
+                    className="size-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand motion-reduce:transform-none"
+                    aria-hidden="true"
+                />
             </div>
             <p className="font-display text-3xl font-extrabold text-slate-900">
                 {value}
             </p>
             <p className="mt-1 text-xs font-bold text-slate-800">{label}</p>
             <p className="mt-0.5 text-[11px] text-slate-500">{description}</p>
-        </div>
+        </Link>
     );
 }
 
@@ -96,24 +122,32 @@ export default function AdminDashboard({
             value: statistics.divisions,
             description: 'Terurut berdasarkan kolom urutan',
             icon: Layers,
+            href: divisionsIndex.url(),
+            testId: 'dashboard-stat-divisions',
         },
         {
             label: 'Jumlah Seluruh Anggota',
             value: statistics.members.total,
             description: `${statistics.members.ikhwan} Ikhwan • ${statistics.members.akhwat} Akhwat`,
             icon: Users,
+            href: membersIndex.url(),
+            testId: 'dashboard-stat-members',
         },
         {
             label: 'Jumlah Seluruh Berita',
             value: statistics.news,
             description: 'Artikel & publikasi kegiatan',
             icon: Newspaper,
+            href: newsIndex.url(),
+            testId: 'dashboard-stat-news',
         },
         {
             label: 'Jumlah Seluruh Foto Galeri',
             value: statistics.gallery,
             description: 'Dokumentasi visual kegiatan',
             icon: ImageIcon,
+            href: galleryIndex.url(),
+            testId: 'dashboard-stat-gallery',
         },
     ];
 
@@ -129,7 +163,7 @@ export default function AdminDashboard({
                             <> &bull; Masuk sebagai @{auth.user.username}</>
                         )}
                     </p>
-                    <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                    <h1 className="mt-1 font-display text-xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
                         Ringkasan Dashboard
                     </h1>
                     <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">

@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\User;
+use Inertia\Testing\AssertableInertia;
+
 test('public fonts are self-hosted WOFF2 files with their OFL licenses', function () {
     $assets = [
         'fonts/inter/InterVariable.woff2',
@@ -145,7 +148,46 @@ test('navbar exposes accessible landmarks, menu state, and escape handling', fun
         ->toContain("event.key !== 'Escape'")
         ->toContain('toggleButtonRef.current?.focus()')
         ->toContain("aria-current={active ? 'page' : undefined}")
-        ->not->toContain('/admin');
+        ->toContain("from '@/routes/admin'")
+        ->toContain('isAuthenticatedAdmin &&')
+        ->toContain('Admin Dashboard')
+        ->not->toContain('/login')
+        ->not->toContain('Login Admin');
+});
+
+test('public pages share null auth user for guests and authenticated user for admins while keeping admin guarded', function () {
+    $publicRoutes = [
+        route('home'),
+        route('divisions.index'),
+        route('members.index'),
+        route('news.index'),
+        route('gallery.index'),
+    ];
+
+    foreach ($publicRoutes as $url) {
+        $this->get($url)
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('auth.user', null),
+            );
+    }
+
+    $this->get(route('admin.dashboard'))->assertRedirect(route('login'));
+
+    $admin = User::factory()->create([
+        'name' => 'Admin OSIS',
+        'username' => 'admin.osis',
+    ]);
+
+    foreach ($publicRoutes as $url) {
+        $this->actingAs($admin)
+            ->get($url)
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('auth.user.username', 'admin.osis')
+                ->missing('auth.user.password'),
+            );
+    }
 });
 
 test('public footer renders organization identity and navigation without invented links', function () {

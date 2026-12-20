@@ -582,7 +582,7 @@ export default function AdminFinanceIndex({
                         <p className="text-xs font-semibold text-brand">
                             Arsip Internal Bendahara
                         </p>
-                        <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                        <h1 className="mt-1 font-display text-xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
                             Dana OSIS
                         </h1>
                         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
@@ -611,7 +611,7 @@ export default function AdminFinanceIndex({
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <h2
                             id="finance-summary-heading"
-                            className="text-xs font-bold tracking-wider text-slate-500 uppercase"
+                            className="text-xs font-semibold tracking-wider text-slate-500 uppercase"
                         >
                             Ringkasan Kas
                         </h2>

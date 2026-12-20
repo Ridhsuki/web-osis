@@ -133,3 +133,27 @@ test('shared sheet component keeps default close button behavior for existing co
         ->and($adminLayoutSource)->toContain('showCloseButton={false}')
         ->and($adminLayoutSource)->toContain('<SheetClose asChild>');
 });
+
+test('admin navigation uses exact prototype labels and admin layout supports reduced-motion transitions', function () {
+    $navigationSource = file_get_contents(resource_path('js/lib/admin-navigation.ts'));
+    $navigationComponent = file_get_contents(resource_path('js/components/admin-navigation.tsx'));
+    $adminLayoutSource = file_get_contents(resource_path('js/layouts/admin-layout.tsx'));
+    $appCss = file_get_contents(resource_path('css/app.css'));
+
+    expect($navigationSource)->not->toBeFalse()
+        ->and($navigationSource)->toContain("label: 'Ringkasan Dashboard'")
+        ->and($navigationSource)->toContain("label: 'Dana & Keuangan OSIS'")
+        ->and($navigationSource)->toContain("label: 'Foto Beranda'")
+        ->and($navigationSource)->toContain("label: 'Pilar Organisasi'")
+        ->and($navigationSource)->toContain("label: 'Pengelolaan Divisi'")
+        ->and($navigationSource)->toContain("label: 'Pengelolaan Anggota'")
+        ->and($navigationSource)->toContain("label: 'Pengelolaan Berita'")
+        ->and($navigationSource)->toContain("label: 'Pengelolaan Galeri'")
+        ->and($navigationComponent)->not->toContain('count')
+        ->and($navigationComponent)->toContain('motion-reduce:transition-none')
+        ->and($adminLayoutSource)->toContain('animate-admin-page-enter')
+        ->and($adminLayoutSource)->toContain('motion-reduce:animate-none')
+        ->and($appCss)->toContain('@keyframes adminPageEnter')
+        ->and($appCss)->toContain('prefers-reduced-motion: no-preference')
+        ->and($appCss)->toContain('::selection');
+});
