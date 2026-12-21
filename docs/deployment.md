@@ -452,3 +452,79 @@ failed release. Do not deploy from an unknown commit or a dirty working tree.
 
     Then follow the normal deployment procedure, using maintenance mode as
     needed. Do not force a checkout or discard local changes to make this work.
+
+## Shared-hosting readiness checklist (Phase 51)
+
+Assessment date: 2026-12-21 against `main` (`4f4383a`) and read-only inspection
+of the demo URL `https://osis-smp-bq.ridhsuki.my.id/`. The demo URL is a
+demo/test environment and **not** the confirmed production host.
+
+### 1. Repository configuration verified by code inspection
+
+- [x] `composer.json` targets `php: ^8.3` and requires `ext-xmlwriter: *`;
+      `composer check-platform-reqs --no-dev` passes locally on PHP 8.4.16.
+- [x] `config/database.php` defaults to `utf8mb4` / `utf8mb4_unicode_ci` with
+      `strict => true` for `mysql`.
+- [x] `config/session.php`, `config/cache.php`, and `config/queue.php` default
+      to the `database` driver (no Redis or Supervisor required).
+- [x] `config/session.php` supports `SESSION_ENCRYPT`, `SESSION_SECURE_COOKIE`,
+      `SESSION_HTTP_ONLY` (`true`), `SESSION_SAME_SITE` (`lax`), and uses
+      `serialization => 'json'`.
+- [x] `config/filesystems.php` maps `public` disk to `storage/app/public` and
+      `public/storage` symlink.
+- [x] `.env.example` documents commented production overrides without real
+      secrets.
+- [x] `public/build/` assets and `manifest.json` are tracked in Git.
+
+### 2. Demo environment behavior verified through read-only requests
+
+Observed on `https://osis-smp-bq.ridhsuki.my.id/` (demo only — does **not**
+satisfy production R2–R5):
+
+- **TLS & HTTP:** Let's Encrypt certificate (`CN=*.ridhsuki.my.id`, issuer
+  `Let's Encrypt YE2`, valid `Dec 15 2026` – `Mar 15 2027`), HTTP-to-HTTPS `301`
+  redirect, `Server: Apache/2`. `Strict-Transport-Security` (HSTS) header was
+  absent; `x-inertia-devtools-*` headers were present.
+- **Public routes (`curl`):** `200` on `/`, `/divisi`, `/anggota`, `/berita`,
+  `/berita/pelantikan-pengurus-osis-smp-baitul-quran-yogyakarta-masa-bakti-2026-2027`,
+  `/galeri`, `/login` (with `X-Robots-Tag: noindex, nofollow` and `Set-Cookie`
+  containing `secure; httponly; samesite=lax`), and `/sitemap.xml`.
+- **Assets:** Homepage `/build/assets/*` CSS/JS, `/fonts/*` (`InterVariable.woff2`,
+  `PlusJakartaSans-Variable.woff2`), and `/storage/osis/homepage/*` image
+  returned `200`. Demo build hash (`app-GdpLo6m3.js`) differs from `main`
+  (`app-CDU_PkxW.js`).
+- **Sensitive paths:** `/.env` (`403`), `/storage/` (`403`),
+  `/vendor/autoload.php` (`404`), `/bootstrap/cache/config.php` (`404`),
+  `/composer.json` (`404`).
+- **WAF / inconclusive checks:** `/robots.txt` via `curl` returned `307`
+  redirect to `recaptcha.cloud`; requests with a `Mozilla/5.0` User-Agent
+  returned `403`. Live browser console/DOM inspection could not run because
+  Chrome `DevToolsActivePort` was unavailable in this environment.
+
+### 3. Hosting configuration requiring control-panel or SSH access
+
+- [ ] Confirm hosting provider, control panel, web server, and document root
+      (`public/` vs `public_html` arrangement).
+- [ ] Verify PHP version (`>= 8.3`) and required extensions (`php -m` and
+      `composer check-platform-reqs --no-dev`, plus `pdo_mysql`, `xmlwriter`,
+      `xml`, `curl`, `intl`).
+- [ ] Provision production MySQL database and least-privilege user in the panel.
+- [ ] Configure untracked production `.env` (`APP_ENV=production`,
+      `APP_DEBUG=false`, HTTPS `APP_URL`, generated `APP_KEY`, `DB_*`,
+      `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`,
+      `SESSION_SAME_SITE=lax`).
+- [ ] Set writable permissions on `storage/` and `bootstrap/cache/` only.
+- [ ] Run `composer install --no-dev --optimize-autoloader --no-interaction`,
+      `php artisan migrate --force`, `php artisan storage:link`, and cache
+      commands (`config:cache`, `route:cache`, `view:cache`).
+
+### 4. Production security checks remaining pending
+
+- [ ] **R2:** Actual production TLS certificate, HTTPS redirect, and HSTS
+      header verification.
+- [ ] **R3:** Live production `.env` values, secret storage, and `Set-Cookie`
+      attributes (`Secure; HttpOnly; SameSite=Lax`).
+- [ ] **R4:** Live production probe confirming PHP/CGI execution is denied under
+      `/storage` and `storage/app/public` while static images render.
+- [ ] **R5:** Live HTTPS browser walkthrough (public pages, login, 2FA, CSRF,
+      uploads).
