@@ -1,6 +1,5 @@
 <?php
 
-use App\Actions\Media\ResolveImageUrl;
 use App\Enums\TransactionType;
 
 return [
@@ -16,7 +15,7 @@ return [
     */
 
     'seo' => [
-        'default_image' => env('SEO_DEFAULT_IMAGE', ResolveImageUrl::PLACEHOLDER_PATH),
+        'default_image' => env('SEO_DEFAULT_IMAGE', 'images/og-default.png'),
     ],
 
     /*

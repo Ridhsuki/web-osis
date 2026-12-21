@@ -43,6 +43,8 @@ class BuildSeoMetadata
 
     private const string DEFAULT_APP_NAME = 'OSIS SMP Baitul Quran Yogyakarta';
 
+    private const string DEFAULT_SHARE_IMAGE_PATH = 'images/og-default.png';
+
     private const string OG_LOCALE = 'id_ID';
 
     /**
@@ -416,14 +418,20 @@ class BuildSeoMetadata
      */
     private function resolveShareImageUrl(?string $candidate = null): string
     {
-        $configuredDefault = config('osis.seo.default_image', ResolveImageUrl::PLACEHOLDER_PATH);
+        $configuredDefault = config('osis.seo.default_image', self::DEFAULT_SHARE_IMAGE_PATH);
         $fallback = is_string($configuredDefault) && trim($configuredDefault) !== ''
             ? trim($configuredDefault)
-            : ResolveImageUrl::PLACEHOLDER_PATH;
+            : self::DEFAULT_SHARE_IMAGE_PATH;
 
-        $target = is_string($candidate) && trim($candidate) !== ''
-            ? trim($candidate)
-            : $fallback;
+        $normalizedCandidate = is_string($candidate) ? trim($candidate) : '';
+
+        // Articles without a cover photo fall back to ResolveImageUrl's SVG placeholder;
+        // substitute the configured raster social image so scrapers never receive an SVG.
+        if ($normalizedCandidate === '' || $this->isPlaceholderImage($normalizedCandidate)) {
+            $target = $fallback;
+        } else {
+            $target = $normalizedCandidate;
+        }
 
         if (str_starts_with($target, 'http://') || str_starts_with($target, 'https://')) {
             $parsed = parse_url($target);
@@ -440,6 +448,20 @@ class BuildSeoMetadata
         }
 
         return $this->originUrl().'/'.ltrim($target, '/');
+    }
+
+    /**
+     * Determine whether an image candidate points to the generic SVG media placeholder.
+     */
+    private function isPlaceholderImage(string $candidate): bool
+    {
+        $path = parse_url($candidate, PHP_URL_PATH);
+
+        if (! is_string($path) || $path === '') {
+            return false;
+        }
+
+        return ltrim($path, '/') === ResolveImageUrl::PLACEHOLDER_PATH;
     }
 
     /**

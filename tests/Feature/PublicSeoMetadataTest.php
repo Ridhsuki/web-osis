@@ -1,7 +1,6 @@
 <?php
 
 use App\Actions\Homepage\ActivateMediaSlot;
-use App\Actions\Media\ResolveImageUrl;
 use App\Enums\Gender;
 use App\Enums\HomepagePosition;
 use App\Models\Division;
@@ -119,21 +118,21 @@ test('public pages emit unique crawler-visible titles, descriptions, canonicals,
             'canonical' => 'https://osis.smpbq.sch.id/divisi',
             'robots' => 'noindex, follow',
             'og_type' => 'website',
-            'og_image' => 'https://osis.smpbq.sch.id/images/image-placeholder.svg',
+            'og_image' => 'https://osis.smpbq.sch.id/images/og-default.png',
         ],
         '/anggota' => [
             'title' => 'Anggota - OSIS SMP Baitul Quran Yogyakarta',
             'canonical' => 'https://osis.smpbq.sch.id/anggota',
             'robots' => 'noindex, follow',
             'og_type' => 'website',
-            'og_image' => 'https://osis.smpbq.sch.id/images/image-placeholder.svg',
+            'og_image' => 'https://osis.smpbq.sch.id/images/og-default.png',
         ],
         '/berita' => [
             'title' => 'Berita - OSIS SMP Baitul Quran Yogyakarta',
             'canonical' => 'https://osis.smpbq.sch.id/berita',
             'robots' => 'index, follow',
             'og_type' => 'website',
-            'og_image' => 'https://osis.smpbq.sch.id/images/image-placeholder.svg',
+            'og_image' => 'https://osis.smpbq.sch.id/images/og-default.png',
         ],
         '/berita/pelantikan-pengurus-osis-2026' => [
             'title' => 'Pelantikan Pengurus OSIS 2026 - OSIS SMP Baitul Quran Yogyakarta',
@@ -147,7 +146,7 @@ test('public pages emit unique crawler-visible titles, descriptions, canonicals,
             'canonical' => 'https://osis.smpbq.sch.id/galeri',
             'robots' => 'index, follow',
             'og_type' => 'website',
-            'og_image' => 'https://osis.smpbq.sch.id/images/image-placeholder.svg',
+            'og_image' => 'https://osis.smpbq.sch.id/images/og-default.png',
         ],
     ];
 
@@ -200,24 +199,111 @@ test('public pages emit unique crawler-visible titles, descriptions, canonicals,
         ->and(array_unique($observedDescriptions))->toHaveCount(count($expectedPages));
 });
 
-test('homepage and article detail fall back to valid absolute placeholder urls when media is absent', function () {
+test('homepage and article detail fall back to the default raster og image when media is absent or missing', function () {
     Storage::fake('public');
 
-    $article = NewsArticle::factory()->withoutImage()->create([
+    $articleWithoutCover = NewsArticle::factory()->withoutImage()->create([
         'title' => 'Artikel Tanpa Sampul',
         'slug' => 'artikel-tanpa-sampul',
         'content' => 'Isi berita tanpa gambar sampul.',
     ]);
+    $articleWithMissingFile = NewsArticle::factory()->create([
+        'title' => 'Artikel File Hilang',
+        'slug' => 'artikel-file-hilang',
+        'content' => 'Isi berita dengan file hilang.',
+        'image_path' => 'osis/news/tidak-ada.jpg',
+    ]);
 
-    $expectedFallback = 'https://osis.smpbq.sch.id/'.ResolveImageUrl::PLACEHOLDER_PATH;
+    $expectedFallback = 'https://osis.smpbq.sch.id/images/og-default.png';
 
-    foreach (['/', route('news.show', $article, absolute: false)] as $path) {
+    foreach ([
+        '/',
+        route('news.show', $articleWithoutCover, absolute: false),
+        route('news.show', $articleWithMissingFile, absolute: false),
+    ] as $path) {
         $html = (string) $this->get($path)->assertOk()->getContent();
         $head = parseRawHtmlHead($html);
 
         expect($head['meta_property']['og:image'] ?? [])->toBe([$expectedFallback])
             ->and($head['meta_name']['twitter:image'] ?? [])->toBe([$expectedFallback]);
     }
+
+    // Active banner media takes precedence on homepage when hero slot is empty
+    Storage::disk('public')->put('osis/homepage/banner-cadangan.jpg', 'banner-bytes');
+    $banner = HomepageMedia::factory()->banner()->create([
+        'title' => 'Banner Cadangan',
+        'image_path' => 'osis/homepage/banner-cadangan.jpg',
+    ]);
+    app(ActivateMediaSlot::class)->handle(HomepagePosition::Banner, $banner);
+
+    $bannerHead = parseRawHtmlHead((string) $this->get('/')->assertOk()->getContent());
+    expect($bannerHead['meta_property']['og:image'] ?? [])
+        ->toBe(['https://osis.smpbq.sch.id/storage/osis/homepage/banner-cadangan.jpg']);
+});
+
+test('default social preview image exists as a 1200x630 png and seo default override works safely', function () {
+    $ogPath = public_path('images/og-default.png');
+    expect($ogPath)->toBeFile();
+
+    $info = getimagesize($ogPath);
+    expect($info)->not->toBeFalse()
+        ->and($info[0])->toBe(1200)
+        ->and($info[1])->toBe(630)
+        ->and($info['mime'])->toBe('image/png')
+        ->and(config('osis.seo.default_image'))->toBe('images/og-default.png');
+
+    config(['osis.seo.default_image' => 'images/custom-share.png']);
+    $relativeOverride = parseRawHtmlHead(
+        (string) $this->withHeaders(['Host' => 'evil.attacker.test'])
+            ->get('/berita')
+            ->assertOk()
+            ->getContent(),
+    );
+    expect($relativeOverride['meta_property']['og:image'] ?? [])
+        ->toBe(['https://osis.smpbq.sch.id/images/custom-share.png'])
+        ->and($relativeOverride['meta_name']['twitter:image'] ?? [])
+        ->toBe(['https://osis.smpbq.sch.id/images/custom-share.png']);
+
+    config(['osis.seo.default_image' => 'https://cdn.smpbq.sch.id/seo/default.png']);
+    $absoluteOverride = parseRawHtmlHead((string) $this->get('/galeri')->assertOk()->getContent());
+    expect($absoluteOverride['meta_property']['og:image'] ?? [])
+        ->toBe(['https://cdn.smpbq.sch.id/seo/default.png']);
+});
+
+test('osis brand favicons replace starter icons with valid formats and dimensions', function () {
+    $faviconSvg = public_path('favicon.svg');
+    $faviconIco = public_path('favicon.ico');
+    $appleTouchIcon = public_path('apple-touch-icon.png');
+
+    expect($faviconSvg)->toBeFile()
+        ->and($faviconIco)->toBeFile()
+        ->and($appleTouchIcon)->toBeFile();
+
+    $svgContent = (string) file_get_contents($faviconSvg);
+    expect($svgContent)
+        ->toContain('viewBox="0 0 120 120"')
+        ->toContain('balqis')
+        ->toContain("Pesantren Baitul Qur'an Islamic School")
+        ->not->toContain('#FF2D20');
+
+    $appleInfo = getimagesize($appleTouchIcon);
+    expect($appleInfo)->not->toBeFalse()
+        ->and($appleInfo[0])->toBe(180)
+        ->and($appleInfo[1])->toBe(180)
+        ->and($appleInfo['mime'])->toBe('image/png');
+
+    $icoBytes = (string) file_get_contents($faviconIco);
+    $icoHeader = unpack('vreserved/vtype/vcount', substr($icoBytes, 0, 6));
+    expect($icoHeader)->not->toBeFalse()
+        ->and($icoHeader['reserved'])->toBe(0)
+        ->and($icoHeader['type'])->toBe(1)
+        ->and($icoHeader['count'])->toBeGreaterThanOrEqual(2);
+
+    $html = (string) $this->get('/')->assertOk()->getContent();
+    expect($html)
+        ->toContain('<link rel="icon" href="/favicon.ico" sizes="any">')
+        ->toContain('<link rel="icon" href="/favicon.svg" type="image/svg+xml">')
+        ->toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">');
 });
 
 test('article metadata strips html markup and safely escapes special characters', function () {
