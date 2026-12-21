@@ -11,7 +11,7 @@ use Inertia\Response;
 
 class GalleryController extends Controller
 {
-    private const int PER_PAGE = 12;
+    public const int PER_PAGE = 12;
 
     private const string FALLBACK_ALT = 'Foto dokumentasi kegiatan OSIS';
 

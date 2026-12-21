@@ -8,6 +8,7 @@ use App\Enums\MediaDirectory;
 use Carbon\CarbonImmutable;
 use Database\Factories\NewsArticleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -73,6 +74,25 @@ class NewsArticle extends Model
     public function getRouteKeyName(): string
     {
         return 'slug';
+    }
+
+    /**
+     * Limit the query to articles whose publication date is today or earlier.
+     *
+     * @param  Builder<NewsArticle>  $query
+     * @return Builder<NewsArticle>
+     */
+    public function scopePublished(Builder $query): Builder
+    {
+        return $query->whereDate('published_date', '<=', CarbonImmutable::today()->toDateString());
+    }
+
+    /**
+     * Determine whether the article is publicly published as of today.
+     */
+    public function isPublished(): bool
+    {
+        return $this->published_date->toDateString() <= CarbonImmutable::today()->toDateString();
     }
 
     /**

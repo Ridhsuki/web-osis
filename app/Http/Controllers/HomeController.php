@@ -106,6 +106,7 @@ class HomeController extends Controller
     private function latestNews(): array
     {
         return NewsArticle::query()
+            ->published()
             ->orderByDesc('published_date')
             ->orderByDesc('id')
             ->limit(3)
