@@ -506,8 +506,8 @@ satisfy production R2–R5):
 - [ ] Confirm hosting provider, control panel, web server, and document root
       (`public/` vs `public_html` arrangement).
 - [ ] Verify PHP version (`>= 8.3`) and required extensions (`php -m` and
-      `composer check-platform-reqs --no-dev`, plus `pdo_mysql`, `xml`, `curl`,
-      `intl`).
+      `composer check-platform-reqs --no-dev`, plus `pdo_mysql`, `xmlwriter`,
+      `xml`, `curl`, `intl`).
 - [ ] Provision production MySQL database and least-privilege user in the panel.
 - [ ] Configure untracked production `.env` (`APP_ENV=production`,
       `APP_DEBUG=false`, HTTPS `APP_URL`, generated `APP_KEY`, `DB_*`,
