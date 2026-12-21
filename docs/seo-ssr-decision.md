@@ -317,14 +317,14 @@ for public student/member exposure across Issues #48 and #49:
 The project owner has explicitly selected the **conservative non-indexing default**
 for public student/member exposure across Issues #48 and #49:
 
-| Route Scope | Indexability Policy | Sitemap Inclusion (Phase 48 / #49) |
-| --- | --- | --- |
-| Homepage (`/`) | Indexable (`index, follow`) | Included |
-| News index & detail (`/berita`, `/berita/{slug}`) | Indexable (`index, follow`) | Included |
-| Gallery (`/galeri`) | Indexable (`index, follow`) | Included |
-| Division listing (`/divisi`) | Non-indexable (`noindex, follow`) | Excluded |
-| Member listing (`/anggota`) | Non-indexable (`noindex, follow`) | Excluded |
-| Login, admin, settings, and error pages | Non-indexable (`noindex, nofollow`) | Excluded |
+| Route Scope                                       | Indexability Policy                 | Sitemap Inclusion (Phase 48 / #49) |
+| ------------------------------------------------- | ----------------------------------- | ---------------------------------- |
+| Homepage (`/`)                                    | Indexable (`index, follow`)         | Included                           |
+| News index & detail (`/berita`, `/berita/{slug}`) | Indexable (`index, follow`)         | Included                           |
+| Gallery (`/galeri`)                               | Indexable (`index, follow`)         | Included                           |
+| Division listing (`/divisi`)                      | Non-indexable (`noindex, follow`)   | Excluded                           |
+| Member listing (`/anggota`)                       | Non-indexable (`noindex, follow`)   | Excluded                           |
+| Login, admin, settings, and error pages           | Non-indexable (`noindex, nofollow`) | Excluded                           |
 
 **Mandatory policy boundaries and clarifications:**
 
