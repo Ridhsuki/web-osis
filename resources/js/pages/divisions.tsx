@@ -6,6 +6,7 @@ import MemberCard from '@/components/member-card';
 import MemberDetailModal from '@/components/member-detail-modal';
 import PageHeading from '@/components/page-heading';
 import SeoHead from '@/components/seo-head';
+import { index as membersIndex } from '@/routes/members';
 import type { PublicMember } from '@/types';
 
 type DivisionPayload = {
@@ -154,6 +155,18 @@ export default function Divisions({ divisions, pagination }: DivisionsProps) {
                             title="Divisi & Susunan Pengurus"
                             description="Seluruh divisi diurutkan berdasarkan hierarki tata kelola organisasi beserta anggota ikhwan dan akhwat yang tergabung di dalamnya."
                             className="mb-8 sm:mb-12"
+                            actions={
+                                <Link
+                                    href={membersIndex.url()}
+                                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 transition outline-none hover:border-brand hover:text-brand focus-visible:ring-3 focus-visible:ring-brand/40 sm:px-5 sm:py-2.5"
+                                >
+                                    <span>Lihat Direktori Anggota</span>
+                                    <Users
+                                        aria-hidden="true"
+                                        className="size-3.5"
+                                    />
+                                </Link>
+                            }
                         />
                     </FadeUp>
 

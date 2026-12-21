@@ -505,6 +505,8 @@ export default function Members({
                                             >
                                                 <MemberCard
                                                     member={member}
+                                                    variant="grid"
+                                                    headingLevel="h2"
                                                     onSelect={
                                                         handleSelectMember
                                                     }

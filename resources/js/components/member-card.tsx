@@ -9,8 +9,27 @@ type MemberCardProps = {
     member: PublicMember;
     onSelect: (member: PublicMember, trigger: HTMLButtonElement) => void;
     variant?: MemberCardVariant;
+    headingLevel?: 'h2' | 'h3';
     className?: string;
 };
+
+type MemberNameHeadingProps = {
+    level: 'h2' | 'h3';
+    className: string;
+    children: string;
+};
+
+function MemberNameHeading({
+    level,
+    className,
+    children,
+}: MemberNameHeadingProps) {
+    if (level === 'h2') {
+        return <h2 className={className}>{children}</h2>;
+    }
+
+    return <h3 className={className}>{children}</h3>;
+}
 
 const genderBadgeClassNames: Record<PublicMember['gender'], string> = {
     male: 'bg-brand-soft text-brand',
@@ -31,6 +50,7 @@ export default function MemberCard({
     member,
     onSelect,
     variant = 'grid',
+    headingLevel = 'h3',
     className,
 }: MemberCardProps) {
     if (variant === 'compact') {
@@ -64,9 +84,12 @@ export default function MemberCard({
                         >
                             {member.gender_label}
                         </span>
-                        <h3 className="truncate font-display text-sm font-bold text-ink transition group-hover:text-brand">
+                        <MemberNameHeading
+                            level={headingLevel}
+                            className="truncate font-display text-sm font-bold text-ink transition group-hover:text-brand"
+                        >
                             {member.name}
-                        </h3>
+                        </MemberNameHeading>
                     </div>
                 </div>
                 <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-ink-muted">
@@ -112,9 +135,12 @@ export default function MemberCard({
                     <p className="mb-1 text-[11px] font-semibold text-brand">
                         {member.division_name}
                     </p>
-                    <h3 className="mb-2.5 font-display text-base font-bold text-ink transition group-hover:text-brand">
+                    <MemberNameHeading
+                        level={headingLevel}
+                        className="mb-2.5 font-display text-base font-bold text-ink transition group-hover:text-brand"
+                    >
                         {member.name}
-                    </h3>
+                    </MemberNameHeading>
                     <p className="line-clamp-3 text-xs leading-relaxed text-ink-muted">
                         {member.vision_mission}
                     </p>

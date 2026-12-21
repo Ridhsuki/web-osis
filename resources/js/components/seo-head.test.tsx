@@ -11,6 +11,7 @@ function renderHeadForSeo(
     seo: SeoMetadata,
     component = 'home',
     applyTitleCallback = true,
+    serverHeadTags?: string[],
 ): string[] {
     let headTags: string[] = [];
 
@@ -42,9 +43,11 @@ function renderHeadForSeo(
                         : appName
                     : title
             }
-            serverHead={() => [
-                `<meta data-inertia="application-name" name="application-name" content="${appName}" />`,
-            ]}
+            serverHead={() =>
+                serverHeadTags ?? [
+                    `<meta data-inertia="application-name" name="application-name" content="${appName}" />`,
+                ]
+            }
             onHeadUpdate={(elements) => {
                 headTags = elements;
             }}
@@ -111,6 +114,138 @@ describe('SeoHead Inertia synchronization', () => {
         ).toHaveLength(1);
     });
 
+    it('renders one safely escaped breadcrumb list json-ld script matching the visible breadcrumb data', () => {
+        const tags = renderHeadForSeo(
+            {
+                title: 'Rapat <Kerja> & Evaluasi',
+                full_title: `Rapat <Kerja> & Evaluasi - ${appName}`,
+                description: 'Ringkasan rapat kerja.',
+                robots: 'index, follow',
+                canonical: 'https://osis.smpbq.sch.id/berita/rapat-kerja',
+                og: null,
+                twitter: null,
+                breadcrumbs: [
+                    {
+                        label: 'Beranda',
+                        href: '/',
+                        url: 'https://osis.smpbq.sch.id/',
+                    },
+                    {
+                        label: 'Berita',
+                        href: '/berita',
+                        url: 'https://osis.smpbq.sch.id/berita',
+                    },
+                    {
+                        label: 'Rapat <Kerja> & Evaluasi',
+                        href: '/berita/rapat-kerja',
+                        url: 'https://osis.smpbq.sch.id/berita/rapat-kerja',
+                    },
+                ],
+            },
+            'news/show',
+        );
+
+        const scripts = tags.filter((tag) =>
+            tag.includes('data-inertia="breadcrumb-jsonld"'),
+        );
+
+        expect(scripts).toHaveLength(1);
+        expect(scripts[0]).toContain('type="application/ld+json"');
+
+        const content = scripts[0]
+            .replace(/^<script[^>]*>/, '')
+            .replace(/<\/script>$/, '');
+
+        expect(content).toContain('\\u003cKerja\\u003e');
+        expect(content).toContain('\\u0026');
+        expect(content).not.toContain('</script>');
+
+        const decoded = JSON.parse(content) as {
+            '@context': string;
+            '@type': string;
+            itemListElement: Array<{
+                '@type': string;
+                position: number;
+                name: string;
+                item: string;
+            }>;
+        };
+
+        expect(decoded).toEqual({
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+                {
+                    '@type': 'ListItem',
+                    position: 1,
+                    name: 'Beranda',
+                    item: 'https://osis.smpbq.sch.id/',
+                },
+                {
+                    '@type': 'ListItem',
+                    position: 2,
+                    name: 'Berita',
+                    item: 'https://osis.smpbq.sch.id/berita',
+                },
+                {
+                    '@type': 'ListItem',
+                    position: 3,
+                    name: 'Rapat <Kerja> & Evaluasi',
+                    item: 'https://osis.smpbq.sch.id/berita/rapat-kerja',
+                },
+            ],
+        });
+    });
+
+    it('deduplicates breadcrumb json-ld when the initial server head already renders it', () => {
+        const serverBreadcrumbJsonLd =
+            '<script data-inertia="breadcrumb-jsonld" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[]}</script>';
+        const tags = renderHeadForSeo(
+            {
+                title: 'Pelantikan OSIS',
+                full_title: `Pelantikan OSIS - ${appName}`,
+                description: null,
+                robots: 'index, follow',
+                canonical: 'https://osis.smpbq.sch.id/berita/pelantikan-osis',
+                og: null,
+                twitter: null,
+                breadcrumbs: [
+                    {
+                        label: 'Beranda',
+                        href: '/',
+                        url: 'https://osis.smpbq.sch.id/',
+                    },
+                    {
+                        label: 'Berita',
+                        href: '/berita',
+                        url: 'https://osis.smpbq.sch.id/berita',
+                    },
+                    {
+                        label: 'Pelantikan OSIS',
+                        href: '/berita/pelantikan-osis',
+                        url: 'https://osis.smpbq.sch.id/berita/pelantikan-osis',
+                    },
+                ],
+            },
+            'news/show',
+            true,
+            [
+                `<meta data-inertia="application-name" name="application-name" content="${appName}" />`,
+                serverBreadcrumbJsonLd,
+            ],
+        );
+
+        const scripts = tags.filter((tag) =>
+            tag.includes('data-inertia="breadcrumb-jsonld"'),
+        );
+
+        expect(scripts).toHaveLength(1);
+        expect(scripts[0]).toContain(
+            'https://osis.smpbq.sch.id/berita/pelantikan-osis',
+        );
+        expect(scripts[0]).not.toContain('"itemListElement":[]');
+    });
+
     it('removes obsolete article and social tags when navigating from public detail to private routes', () => {
         let currentHead: string[] = [];
 
@@ -148,6 +283,23 @@ describe('SeoHead Inertia synchronization', () => {
                     description: 'Ringkasan berita.',
                     image: 'https://osis.smpbq.sch.id/images/image-placeholder.svg',
                 },
+                breadcrumbs: [
+                    {
+                        label: 'Beranda',
+                        href: '/',
+                        url: 'https://osis.smpbq.sch.id/',
+                    },
+                    {
+                        label: 'Berita',
+                        href: '/berita',
+                        url: 'https://osis.smpbq.sch.id/berita',
+                    },
+                    {
+                        label: 'Pelantikan OSIS',
+                        href: '/berita/pelantikan-osis',
+                        url: 'https://osis.smpbq.sch.id/berita/pelantikan-osis',
+                    },
+                ],
             },
             'news/show',
             false,
@@ -159,6 +311,11 @@ describe('SeoHead Inertia synchronization', () => {
         expect(
             currentHead.some((tag) =>
                 tag.includes('data-inertia="article:published_time"'),
+            ),
+        ).toBe(true);
+        expect(
+            currentHead.some((tag) =>
+                tag.includes('data-inertia="breadcrumb-jsonld"'),
             ),
         ).toBe(true);
         expect(
@@ -197,5 +354,6 @@ describe('SeoHead Inertia synchronization', () => {
         expect(joined).not.toContain('data-inertia="og:');
         expect(joined).not.toContain('data-inertia="article:published_time"');
         expect(joined).not.toContain('data-inertia="twitter:');
+        expect(joined).not.toContain('data-inertia="breadcrumb-jsonld"');
     });
 });

@@ -402,7 +402,7 @@ test('home page ships Indonesian empty states for every list section', function 
         ->toContain('Belum ada berita yang dipublikasikan.')
         ->toContain('Belum ada dokumentasi galeri.')
         ->toContain('Pengurus OSIS SMP Baitul Quran Yogyakarta')
-        ->toContain('/berita/${article.slug}');
+        ->toContain('newsShow.url(article.slug)');
 });
 
 test('home page does not expose finance transactions, raw storage paths, or administrator information', function () {

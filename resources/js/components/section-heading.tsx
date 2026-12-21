@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 type SectionHeadingProps = {
+    id?: string;
     title: string;
     description?: string;
     eyebrow?: string;
@@ -11,6 +12,7 @@ type SectionHeadingProps = {
 };
 
 export default function SectionHeading({
+    id,
     title,
     description,
     eyebrow,
@@ -26,6 +28,7 @@ export default function SectionHeading({
                 </p>
             )}
             <Heading
+                id={id}
                 className={cn(
                     'font-display font-bold tracking-tight text-ink',
                     Heading === 'h2'

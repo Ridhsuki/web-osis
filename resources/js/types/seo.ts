@@ -16,6 +16,12 @@ export type SeoTwitterCard = {
     image: string;
 };
 
+export type SeoBreadcrumbItem = {
+    label: string;
+    href: string;
+    url: string;
+};
+
 export type SeoMetadata = {
     title: string;
     full_title: string;
@@ -24,4 +30,5 @@ export type SeoMetadata = {
     canonical: string | null;
     og: SeoOpenGraph | null;
     twitter: SeoTwitterCard | null;
+    breadcrumbs?: SeoBreadcrumbItem[];
 };

@@ -1,4 +1,5 @@
 import { Head, usePage } from '@inertiajs/react';
+import { buildBreadcrumbJsonLd } from '@/lib/breadcrumb-json-ld';
 
 type SeoHeadProps = {
     title?: string;
@@ -11,6 +12,7 @@ type SeoHeadProps = {
 export default function SeoHead({ title }: SeoHeadProps) {
     const { seo } = usePage().props;
     const resolvedTitle = seo?.title ?? title ?? '';
+    const breadcrumbJsonLd = buildBreadcrumbJsonLd(seo?.breadcrumbs ?? []);
 
     return (
         <Head title={resolvedTitle}>
@@ -114,6 +116,11 @@ export default function SeoHead({ title }: SeoHeadProps) {
                     name="twitter:image"
                     content={seo.twitter.image}
                 />
+            ) : null}
+            {breadcrumbJsonLd ? (
+                <script head-key="breadcrumb-jsonld" type="application/ld+json">
+                    {breadcrumbJsonLd}
+                </script>
             ) : null}
         </Head>
     );
