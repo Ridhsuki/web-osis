@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Seo\BuildSeoMetadata;
 use App\Models\NewsArticle;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
@@ -15,6 +16,8 @@ class NewsArticleController extends Controller
     private const int RELATED_LIMIT = 2;
 
     private const int EXCERPT_LENGTH = 180;
+
+    public function __construct(private readonly BuildSeoMetadata $buildSeoMetadata) {}
 
     /**
      * Render the paginated public Berita index ordered newest first.
@@ -45,6 +48,7 @@ class NewsArticleController extends Controller
         $lastLinkIndex = $links->count() - 1;
 
         return Inertia::render('news/index', [
+            'seo' => $this->buildSeoMetadata->forNewsIndex($articles->currentPage(), $articles->lastPage()),
             'articles' => $articles
                 ->getCollection()
                 ->map(fn (NewsArticle $article): array => $this->toCardPayload($article))
@@ -93,6 +97,7 @@ class NewsArticleController extends Controller
             ->all();
 
         return Inertia::render('news/show', [
+            'seo' => $this->buildSeoMetadata->forNewsShow($slug),
             'article' => [
                 'id' => $slug->id,
                 'title' => $slug->title,

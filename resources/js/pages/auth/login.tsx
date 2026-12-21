@@ -1,8 +1,9 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
 import { AlertCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
+import SeoHead from '@/components/seo-head';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -17,7 +18,7 @@ const inputClassName =
 export default function Login() {
     return (
         <>
-            <Head title="Masuk Admin" />
+            <SeoHead title="Masuk Admin" />
 
             <Form
                 {...store.form()}

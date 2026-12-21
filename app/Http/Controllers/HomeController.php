@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Homepage\ResolveActiveHomepageMedia;
+use App\Actions\Seo\BuildSeoMetadata;
 use App\Models\Division;
 use App\Models\GalleryItem;
 use App\Models\Member;
@@ -15,13 +16,17 @@ use Inertia\Response;
 
 class HomeController extends Controller
 {
-    public function __construct(private readonly ResolveActiveHomepageMedia $resolveActiveHomepageMedia) {}
+    public function __construct(
+        private readonly ResolveActiveHomepageMedia $resolveActiveHomepageMedia,
+        private readonly BuildSeoMetadata $buildSeoMetadata,
+    ) {}
 
     /**
      * Render the public Beranda page with the approved homepage sections.
      */
     public function __invoke(): Response
     {
+        $media = $this->resolveActiveHomepageMedia->handle();
         $divisions = Division::query()
             ->withCount('members')
             ->orderBy('sort_order')
@@ -29,7 +34,8 @@ class HomeController extends Controller
             ->get(['id', 'name', 'sort_order']);
 
         return Inertia::render('home', [
-            'media' => $this->resolveActiveHomepageMedia->handle(),
+            'media' => $media,
+            'seo' => $this->buildSeoMetadata->forHome($media),
             'statistics' => [
                 'members' => Member::query()->count(),
                 'divisions' => $divisions->count(),

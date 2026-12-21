@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Seo\BuildSeoMetadata;
 use App\Models\Division;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
@@ -16,6 +17,8 @@ class DivisionController extends Controller
      * Number of ordered division sections rendered per public page.
      */
     public const int PER_PAGE = 6;
+
+    public function __construct(private readonly BuildSeoMetadata $buildSeoMetadata) {}
 
     /**
      * Render the public Divisi page grouped by the approved division order.
@@ -51,6 +54,7 @@ class DivisionController extends Controller
         $lastLinkIndex = $links->count() - 1;
 
         return Inertia::render('divisions', [
+            'seo' => $this->buildSeoMetadata->forDivisions($divisions->currentPage(), $divisions->lastPage()),
             'divisions' => $divisions
                 ->getCollection()
                 ->map(fn (Division $division): array => [

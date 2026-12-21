@@ -3,8 +3,11 @@
 namespace App\Http\Middleware;
 
 use App\Actions\Search\BuildPublicSearchIndex;
+use App\Actions\Seo\BuildSeoMetadata;
+use Closure;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -20,6 +23,33 @@ class HandleInertiaRequests extends Middleware
         'news.index',
         'news.show',
         'gallery.index',
+    ];
+
+    /**
+     * Public route names currently marked non-indexable due to student/member privacy boundaries.
+     *
+     * @var list<string>
+     */
+    private const array NOINDEX_PUBLIC_ROUTES = [
+        'divisions.index',
+        'members.index',
+    ];
+
+    /**
+     * Named private/authentication routes that must always emit noindex, nofollow.
+     *
+     * @var list<string>
+     */
+    private const array PRIVATE_ROUTE_PATTERNS = [
+        'login',
+        'login.*',
+        'logout',
+        'two-factor.*',
+        'password.*',
+        'profile.*',
+        'security.*',
+        'user-password.*',
+        'admin.*',
     ];
 
     /**
@@ -39,6 +69,22 @@ class HandleInertiaRequests extends Middleware
     public function version(Request $request): ?string
     {
         return parent::version($request);
+    }
+
+    /**
+     * Handle the incoming request and attach X-Robots-Tag headers to non-indexable responses.
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        $response = parent::handle($request, $next);
+
+        $robotsDirective = $this->resolveRobotsDirective($request);
+
+        if ($robotsDirective !== null && ! $response->headers->has('X-Robots-Tag')) {
+            $response->headers->set('X-Robots-Tag', $robotsDirective);
+        }
+
+        return $response;
     }
 
     /**
@@ -64,6 +110,7 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'seo' => fn (): array => app(BuildSeoMetadata::class)->forRequest($request),
         ];
 
         if ($this->shouldSharePublicSearch($request)) {
@@ -79,5 +126,24 @@ class HandleInertiaRequests extends Middleware
     private function shouldSharePublicSearch(Request $request): bool
     {
         return $request->routeIs(self::PUBLIC_SEARCH_ROUTES);
+    }
+
+    /**
+     * Resolve the X-Robots-Tag header directive for non-indexable routes.
+     */
+    private function resolveRobotsDirective(Request $request): ?string
+    {
+        if ($request->routeIs(self::NOINDEX_PUBLIC_ROUTES)) {
+            return 'noindex, follow';
+        }
+
+        if (
+            $request->routeIs(self::PRIVATE_ROUTE_PATTERNS)
+            || $request->is('admin', 'admin/*', 'settings', 'settings/*', 'login', 'two-factor-challenge', 'user/*')
+        ) {
+            return 'noindex, nofollow';
+        }
+
+        return null;
     }
 }

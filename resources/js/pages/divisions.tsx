@@ -1,10 +1,11 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Layers, Users } from 'lucide-react';
 import { useRef, useState } from 'react';
 import FadeUp from '@/components/fade-up';
 import MemberCard from '@/components/member-card';
 import MemberDetailModal from '@/components/member-detail-modal';
 import PageHeading from '@/components/page-heading';
+import SeoHead from '@/components/seo-head';
 import type { PublicMember } from '@/types';
 
 type DivisionPayload = {
@@ -137,7 +138,7 @@ export default function Divisions({ divisions, pagination }: DivisionsProps) {
 
     return (
         <>
-            <Head title="Divisi" />
+            <SeoHead title="Divisi" />
 
             <div className="bg-white py-8 sm:py-16">
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

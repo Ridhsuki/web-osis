@@ -1,10 +1,11 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Filter, Loader2, Search, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import FadeUp from '@/components/fade-up';
 import MemberCard from '@/components/member-card';
 import MemberDetailModal from '@/components/member-detail-modal';
+import SeoHead from '@/components/seo-head';
 import { cn } from '@/lib/utils';
 import type { PublicMember } from '@/types';
 
@@ -306,7 +307,7 @@ export default function Members({
 
     return (
         <>
-            <Head title="Anggota" />
+            <SeoHead title="Anggota" />
 
             <p role="status" aria-live="polite" className="sr-only">
                 {statusAnnouncement}

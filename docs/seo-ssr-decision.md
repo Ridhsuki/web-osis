@@ -291,6 +291,48 @@ that student/member records expose personal student data on public pages:
    descriptions, and JSON-LD must not embed individual student names, portraits,
    or `vision_mission` text without explicit written school approval.
 
+### Adopted Project Decision: Conservative Member Indexability Policy
+
+The project owner has explicitly selected the **conservative non-indexing default**
+for public student/member exposure across Issues #48 and #49:
+
+| Route Scope                                       | Indexability Policy                 | Sitemap Inclusion (Phase 48 / #49) |
+| ------------------------------------------------- | ----------------------------------- | ---------------------------------- |
+| Homepage (`/`)                                    | Indexable (`index, follow`)         | Included                           |
+| News index & detail (`/berita`, `/berita/{slug}`) | Indexable (`index, follow`)         | Included                           |
+| Gallery (`/galeri`)                               | Indexable (`index, follow`)         | Included                           |
+| Division listing (`/divisi`)                      | Non-indexable (`noindex, follow`)   | Excluded                           |
+| Member listing (`/anggota`)                       | Non-indexable (`noindex, follow`)   | Excluded                           |
+| Login, admin, settings, and error pages           | Non-indexable (`noindex, nofollow`) | Excluded                           |
+
+**Mandatory policy boundaries and clarifications:**
+
+- **Why `/anggota` and `/divisi` stay `noindex, follow`:** Both routes currently render identifiable student information (student names, portrait URLs, gender labels, and personal `vision_mission` text) in their public UI payloads. Neither route is included in future XML sitemaps, and SEO metadata / social previews must never include student names, portraits, gender, personal vision/mission text, or raw search query strings.
+- **`noindex` is not access control or confidentiality:** `/anggota` and `/divisi` remain publicly reachable via their URLs, and `noindex` is only an instruction asking compliant search engines to exclude those URLs from search results. It does **not** prevent direct access, viewing, copying, or scraping, and must never be treated as making public student data private or confidential.
+- **Crawler access vs. `robots.txt` (`#49` compatibility):** `public/robots.txt` remains unchanged for now. Preserve the distinction between `noindex` (indexing control), `robots.txt` (crawler fetch guidance), and Laravel authentication/authorization (actual access control); do not add `robots.txt` `Disallow` rules to `/anggota`, `/divisi`, `/login`, `/admin`, or `/settings` as a substitute for `noindex`.
+- **Future re-evaluation requirement:** Any future decision to make student-identifying information indexable must include an appropriate publication and privacy review, including relevant parent/guardian consent where required.
+
+### Adopted Project Decision: Conservative Member Indexability Policy
+
+The project owner has explicitly selected the **conservative non-indexing default**
+for public student/member exposure across Issues #48 and #49:
+
+| Route Scope                                       | Indexability Policy                 | Sitemap Inclusion (Phase 48 / #49) |
+| ------------------------------------------------- | ----------------------------------- | ---------------------------------- |
+| Homepage (`/`)                                    | Indexable (`index, follow`)         | Included                           |
+| News index & detail (`/berita`, `/berita/{slug}`) | Indexable (`index, follow`)         | Included                           |
+| Gallery (`/galeri`)                               | Indexable (`index, follow`)         | Included                           |
+| Division listing (`/divisi`)                      | Non-indexable (`noindex, follow`)   | Excluded                           |
+| Member listing (`/anggota`)                       | Non-indexable (`noindex, follow`)   | Excluded                           |
+| Login, admin, settings, and error pages           | Non-indexable (`noindex, nofollow`) | Excluded                           |
+
+**Mandatory policy boundaries and clarifications:**
+
+- **Why `/anggota` and `/divisi` stay `noindex, follow`:** Both routes currently render identifiable student information (student names, portrait URLs, gender labels, and personal `vision_mission` text) in their public UI payloads. Neither route is included in future XML sitemaps, and SEO metadata / social previews must never include student names, portraits, gender, personal vision/mission text, or raw search query strings.
+- **`noindex` is not access control or confidentiality:** `/anggota` and `/divisi` remain publicly reachable via their URLs, and `noindex` is only an instruction asking compliant search engines to exclude those URLs from search results. It does **not** prevent direct access, viewing, copying, or scraping, and must never be treated as making public student data private or confidential.
+- **Crawler access vs. `robots.txt` (`#49` compatibility):** `public/robots.txt` remains unchanged for now. Preserve the distinction between `noindex` (indexing control), `robots.txt` (crawler fetch guidance), and Laravel authentication/authorization (actual access control); do not add `robots.txt` `Disallow` rules to `/anggota`, `/divisi`, `/login`, `/admin`, or `/settings` as a substitute for `noindex`.
+- **Future re-evaluation requirement:** Any future decision to make student-identifying information indexable must include an appropriate publication and privacy review, including relevant parent/guardian consent where required.
+
 ---
 
 ## 11. Follow-Up Requirements for Issues #48, #49, #50, and #52
@@ -327,7 +369,7 @@ that student/member records expose personal student data on public pages:
 The following items are explicitly **deferred** from Issue #47 and require
 future implementation PRs or owner decisions:
 
-1. **School-level student privacy sign-off (Owner / School Leadership):** Written approval determining whether student names, photos, and vision/mission on `/anggota` (and `/divisi`) may be indexed by search engines (blocks #49).
-2. **Default social share image & brand favicon assets (Owner / Design):** Final `og:image` fallback asset and favicon conversion from `brand-mark.tsx` (noted in #48).
+1. **Conservative member indexability policy (Adopted by Owner for #48 / #49):** The project owner selected conservative `noindex, follow` for `/anggota` and `/divisi` (keeping both excluded from future sitemaps while remaining publicly accessible routes). Any future move to index student-identifying records requires an appropriate publication and privacy review, including relevant parent/guardian consent where required.
+2. **Default social share image & brand favicon assets (Implemented in #48):** Default raster preview `public/images/og-default.png` (`1200x630`) and OSIS brand favicons (`public/favicon.svg`, `public/favicon.ico`, `public/apple-touch-icon.png`) have been generated from `brand-mark.tsx` and the existing site design tokens; post-deploy social link-preview validation on the live production domain remains pending.
 3. **Production hosting verification R2–R5 (Owner / Host):** Real-host PHP version, web server type, HTTPS/HSTS, and upload script-denial checks recorded as pending in [`docs/deployment.md`](deployment.md).
 4. **Future SSR reconsideration trigger:** Revisit Inertia SSR only if hosting migrates to an environment supporting Node.js/Bun process supervision (VPS, container platform, or Laravel Cloud) **and** crawler telemetry shows non-JS body rendering is required beyond `<x-inertia::head>` metadata.

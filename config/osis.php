@@ -6,6 +6,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Public SEO Metadata Defaults
+    |--------------------------------------------------------------------------
+    |
+    | Default fallback image path (relative to `public/` or absolute URL) used
+    | when a public page or news article has no dedicated social share visual.
+    |
+    */
+
+    'seo' => [
+        'default_image' => env('SEO_DEFAULT_IMAGE', 'images/og-default.png'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Dana OSIS Finance Categories
     |--------------------------------------------------------------------------
     |

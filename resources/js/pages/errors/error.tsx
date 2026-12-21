@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import {
     Compass,
     RefreshCw,
@@ -7,6 +7,7 @@ import {
     TimerOff,
     type LucideIcon,
 } from 'lucide-react';
+import SeoHead from '@/components/seo-head';
 
 type ErrorStatus = 403 | 404 | 419 | 500;
 
@@ -66,7 +67,7 @@ export default function ErrorPage({ status }: ErrorPageProps) {
 
     return (
         <>
-            <Head title={`${resolvedStatus} - ${content.title}`} />
+            <SeoHead title={`${resolvedStatus} - ${content.title}`} />
 
             <div className="flex min-h-[65svh] items-center justify-center bg-surface px-4 py-12 sm:py-20">
                 <section
