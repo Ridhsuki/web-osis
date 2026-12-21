@@ -11,6 +11,7 @@ import SectionHeading from '@/components/section-heading';
 import SeoHead from '@/components/seo-head';
 import SmartImage from '@/components/smart-image';
 import { cn } from '@/lib/utils';
+import { show as newsShow } from '@/routes/news';
 
 type HomepageMedia = {
     title: string | null;
@@ -105,7 +106,10 @@ export default function Home({
             <SeoHead title="Beranda" />
 
             {/* 1. Hero */}
-            <section className="overflow-hidden bg-surface">
+            <section
+                aria-labelledby="home-hero-heading"
+                className="overflow-hidden bg-surface"
+            >
                 <div className="mx-auto max-w-7xl px-4 pt-7 pb-0 sm:px-6 sm:pt-10 lg:px-8 lg:pt-14">
                     <div className="grid grid-cols-1 items-center gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-10">
                         <FadeUp className="pb-4 sm:pb-8 lg:col-span-6 lg:pb-16">
@@ -117,7 +121,10 @@ export default function Home({
                                 </span>
                             </div>
 
-                            <h1 className="mb-4 font-display text-[32px] leading-[1.15] font-extrabold tracking-tight text-ink sm:mb-5 sm:text-5xl sm:leading-[1.12] lg:text-[52px]">
+                            <h1
+                                id="home-hero-heading"
+                                className="mb-4 font-display text-[32px] leading-[1.15] font-extrabold tracking-tight text-ink sm:mb-5 sm:text-5xl sm:leading-[1.12] lg:text-[52px]"
+                            >
                                 <span className="block">
                                     Generasi Qur&apos;ani,
                                 </span>
@@ -203,7 +210,10 @@ export default function Home({
             </section>
 
             {/* 2. Introduction banner */}
-            <section className="bg-white py-10 sm:py-16">
+            <section
+                aria-labelledby="tentang-organisasi-heading"
+                className="bg-white py-10 sm:py-16"
+            >
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                     <FadeUp>
                         <div className="mb-6 flex flex-col justify-between gap-3 border-b border-slate-100 pb-5 sm:mb-8 sm:flex-row sm:items-center sm:gap-4 sm:pb-7">
@@ -264,7 +274,10 @@ export default function Home({
                                         Pengenalan OSIS SMP Baitul Quran
                                         Yogyakarta
                                     </p>
-                                    <h2 className="mb-3.5 font-display text-2xl leading-tight font-bold tracking-tight text-white sm:mb-4 sm:text-4xl">
+                                    <h2
+                                        id="tentang-organisasi-heading"
+                                        className="mb-3.5 font-display text-2xl leading-tight font-bold tracking-tight text-white sm:mb-4 sm:text-4xl"
+                                    >
                                         Mari bertumbuh dan berprestasi bersama!
                                     </h2>
                                     <p className="mb-6 max-w-md text-xs leading-relaxed text-slate-300 sm:mb-7 sm:text-base">
@@ -338,11 +351,13 @@ export default function Home({
             {/* 4. Division summary */}
             <section
                 id="ringkasan-divisi"
+                aria-labelledby="ringkasan-divisi-heading"
                 className="border-t border-slate-100 bg-white py-12 sm:py-16"
             >
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                     <div className="mb-7 flex flex-wrap items-end justify-between gap-3 sm:mb-9 sm:gap-4">
                         <SectionHeading
+                            id="ringkasan-divisi-heading"
                             eyebrow="Struktur Kepengurusan"
                             title="Ringkasan Divisi Organisasi"
                         />
@@ -402,10 +417,15 @@ export default function Home({
             </section>
 
             {/* 5. Featured members */}
-            <section id="anggota-pilihan" className="bg-surface py-12 sm:py-20">
+            <section
+                id="anggota-pilihan"
+                aria-labelledby="anggota-pilihan-heading"
+                className="bg-surface py-12 sm:py-20"
+            >
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                     <div className="mb-7 flex flex-wrap items-center justify-between gap-3 sm:mb-10 sm:gap-4">
                         <SectionHeading
+                            id="anggota-pilihan-heading"
                             title="Profil Anggota Pilihan"
                             description="Mengenal lebih dekat para penggerak utama di setiap divisi organisasi."
                         />
@@ -466,10 +486,15 @@ export default function Home({
             </section>
 
             {/* 6. Latest news */}
-            <section id="berita-terbaru" className="bg-white py-12 sm:py-20">
+            <section
+                id="berita-terbaru"
+                aria-labelledby="berita-terbaru-heading"
+                className="bg-white py-12 sm:py-20"
+            >
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                     <div className="mb-7 flex flex-wrap items-end justify-between gap-3 sm:mb-10 sm:gap-4">
                         <SectionHeading
+                            id="berita-terbaru-heading"
                             eyebrow="Kabar & Publikasi"
                             title="Berita & Kegiatan Terbaru"
                         />
@@ -489,7 +514,7 @@ export default function Home({
                             {latestNews.map((article, index) => (
                                 <FadeUp key={article.id} delay={index * 90}>
                                     <Link
-                                        href={`/berita/${article.slug}`}
+                                        href={newsShow.url(article.slug)}
                                         className="group block rounded-2xl border border-slate-100 bg-white p-3.5 transition-all outline-none hover:border-slate-200 hover:shadow-md focus-visible:ring-3 focus-visible:ring-brand/40 sm:rounded-3xl sm:p-5"
                                     >
                                         <article className="flex flex-col items-start gap-4 sm:gap-6 md:flex-row md:items-center">
@@ -550,10 +575,15 @@ export default function Home({
             </section>
 
             {/* 7. Latest gallery */}
-            <section className="bg-surface py-12 sm:py-20">
+            <section
+                id="galeri-terbaru"
+                aria-labelledby="galeri-terbaru-heading"
+                className="bg-surface py-12 sm:py-20"
+            >
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                     <div className="mb-7 flex flex-wrap items-end justify-between gap-3 sm:mb-10 sm:gap-4">
                         <SectionHeading
+                            id="galeri-terbaru-heading"
                             eyebrow="Lensa Kegiatan"
                             title="Foto Galeri Terbaru"
                         />

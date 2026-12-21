@@ -35,6 +35,53 @@
             $seoCanonical = is_array($seo) ? ($seo['canonical'] ?? null) : null;
             $seoOg = is_array($seo) && is_array($seo['og'] ?? null) ? $seo['og'] : null;
             $seoTwitter = is_array($seo) && is_array($seo['twitter'] ?? null) ? $seo['twitter'] : null;
+
+            $seoBreadcrumbs = [];
+
+            if (is_array($seo) && is_array($seo['breadcrumbs'] ?? null)) {
+                foreach ($seo['breadcrumbs'] as $breadcrumb) {
+                    if (
+                        is_array($breadcrumb)
+                        && is_string($breadcrumb['label'] ?? null)
+                        && is_string($breadcrumb['url'] ?? null)
+                        && $breadcrumb['label'] !== ''
+                        && $breadcrumb['url'] !== ''
+                    ) {
+                        $seoBreadcrumbs[] = [
+                            'label' => $breadcrumb['label'],
+                            'url' => $breadcrumb['url'],
+                        ];
+                    }
+                }
+            }
+
+            $breadcrumbJsonLd = null;
+
+            if ($seoBreadcrumbs !== []) {
+                $breadcrumbItems = [];
+
+                foreach ($seoBreadcrumbs as $index => $breadcrumb) {
+                    $breadcrumbItems[] = [
+                        '@type' => 'ListItem',
+                        'position' => $index + 1,
+                        'name' => $breadcrumb['label'],
+                        'item' => $breadcrumb['url'],
+                    ];
+                }
+
+                $encodedBreadcrumbs = json_encode(
+                    [
+                        '@context' => 'https://schema.org',
+                        '@type' => 'BreadcrumbList',
+                        'itemListElement' => $breadcrumbItems,
+                    ],
+                    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT,
+                );
+
+                if (is_string($encodedBreadcrumbs)) {
+                    $breadcrumbJsonLd = $encodedBreadcrumbs;
+                }
+            }
         @endphp
 
         @viteReactRefresh
@@ -82,6 +129,9 @@
                 <meta data-inertia="twitter:title" name="twitter:title" content="{{ $seoTwitter['title'] }}" />
                 <meta data-inertia="twitter:description" name="twitter:description" content="{{ $seoTwitter['description'] }}" />
                 <meta data-inertia="twitter:image" name="twitter:image" content="{{ $seoTwitter['image'] }}" />
+            @endif
+            @if (is_string($breadcrumbJsonLd))
+                <script data-inertia="breadcrumb-jsonld" type="application/ld+json">{!! $breadcrumbJsonLd !!}</script>
             @endif
         </x-inertia::head>
     </head>

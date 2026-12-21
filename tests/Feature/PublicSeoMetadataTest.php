@@ -547,6 +547,7 @@ test('blade x-inertia head keys match react SeoHead head-key attributes without 
         'twitter:title',
         'twitter:description',
         'twitter:image',
+        'breadcrumb-jsonld',
     ];
 
     foreach ($sharedKeys as $key) {

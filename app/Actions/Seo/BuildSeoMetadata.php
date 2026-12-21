@@ -27,6 +27,11 @@ use Illuminate\Support\Str;
  *     description: string,
  *     image: string,
  * }
+ * @phpstan-type SeoBreadcrumbItem array{
+ *     label: string,
+ *     href: string,
+ *     url: string,
+ * }
  * @phpstan-type SeoPayload array{
  *     title: string,
  *     full_title: string,
@@ -35,6 +40,7 @@ use Illuminate\Support\Str;
  *     canonical: string|null,
  *     og: OpenGraphPayload|null,
  *     twitter: TwitterCardPayload|null,
+ *     breadcrumbs: list<SeoBreadcrumbItem>,
  * }
  */
 class BuildSeoMetadata
@@ -247,7 +253,25 @@ class BuildSeoMetadata
 
         $fullTitle = $this->formatFullTitle($title);
         $description = $this->deriveArticleDescription($article->content, $title);
-        $canonical = $this->canonicalUrl(route('news.show', $article, absolute: false));
+        $articlePath = route('news.show', $article, absolute: false);
+        $canonical = $this->canonicalUrl($articlePath);
+        $breadcrumbs = [
+            [
+                'label' => 'Beranda',
+                'href' => route('home', absolute: false),
+                'url' => $this->canonicalUrl('/'),
+            ],
+            [
+                'label' => 'Berita',
+                'href' => route('news.index', absolute: false),
+                'url' => $this->canonicalUrl('/berita'),
+            ],
+            [
+                'label' => $title,
+                'href' => $articlePath,
+                'url' => $canonical,
+            ],
+        ];
 
         return $this->publicPayload(
             title: $title,
@@ -259,6 +283,7 @@ class BuildSeoMetadata
             ogType: 'article',
             image: $this->resolveShareImageUrl($article->image_url),
             publishedTime: $article->published_date->toDateString(),
+            breadcrumbs: $breadcrumbs,
         );
     }
 
@@ -319,6 +344,7 @@ class BuildSeoMetadata
             'canonical' => null,
             'og' => null,
             'twitter' => null,
+            'breadcrumbs' => [],
         ];
     }
 
@@ -340,6 +366,7 @@ class BuildSeoMetadata
             'canonical' => null,
             'og' => null,
             'twitter' => null,
+            'breadcrumbs' => [],
         ];
     }
 
@@ -370,6 +397,7 @@ class BuildSeoMetadata
      * Assemble a public SEO metadata payload with Open Graph and Twitter Card tags.
      *
      * @param  'website'|'article'  $ogType
+     * @param  list<SeoBreadcrumbItem>  $breadcrumbs
      * @return SeoPayload
      */
     private function publicPayload(
@@ -382,6 +410,7 @@ class BuildSeoMetadata
         string $ogType,
         string $image,
         ?string $publishedTime = null,
+        array $breadcrumbs = [],
     ): array {
         $og = [
             'title' => $ogTitle,
@@ -410,6 +439,7 @@ class BuildSeoMetadata
                 'description' => $description,
                 'image' => $image,
             ],
+            'breadcrumbs' => $breadcrumbs,
         ];
     }
 

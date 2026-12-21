@@ -407,7 +407,7 @@ test('berita pages, home page, and navbar keep slug routing and active navigatio
         ->toContain('formatIndonesianDate(');
 
     expect($homePage)
-        ->toContain('href={`/berita/${article.slug}`}')
+        ->toContain('newsShow.url(article.slug)')
         ->toContain('href="/berita"');
 
     expect($navbar)

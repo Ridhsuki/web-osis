@@ -16,7 +16,11 @@ export default function PublicLayout({ children }: PublicLayoutProps) {
                 Lompat ke konten utama
             </a>
             <PublicNavbar />
-            <main id="main-content" className="flex-1">
+            <main
+                id="main-content"
+                tabIndex={-1}
+                className="flex-1 outline-none"
+            >
                 {children}
             </main>
             <PublicFooter />

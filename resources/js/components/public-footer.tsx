@@ -31,28 +31,33 @@ export default function PublicFooter() {
                         </p>
                     </div>
 
-                    {publicFooterNavigation.map((group) => (
-                        <div
-                            key={group.title}
-                            className="space-y-2.5 sm:space-y-3"
-                        >
-                            <p className="font-display text-xs font-bold tracking-wider text-white uppercase">
-                                {group.title}
-                            </p>
-                            <ul className="space-y-0 text-xs text-slate-400">
-                                {group.items.map((item) => (
-                                    <li key={item.href}>
-                                        <Link
-                                            href={item.href}
-                                            className="inline-flex min-h-11 items-center rounded-sm transition-colors outline-none hover:text-white focus-visible:ring-3 focus-visible:ring-brand/40"
-                                        >
-                                            {item.label}
-                                        </Link>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    ))}
+                    <nav
+                        aria-label="Navigasi footer"
+                        className="grid gap-8 sm:col-span-2 sm:grid-cols-2 sm:gap-10 lg:col-span-2"
+                    >
+                        {publicFooterNavigation.map((group) => (
+                            <div
+                                key={group.title}
+                                className="space-y-2.5 sm:space-y-3"
+                            >
+                                <p className="font-display text-xs font-bold tracking-wider text-white uppercase">
+                                    {group.title}
+                                </p>
+                                <ul className="space-y-0 text-xs text-slate-400">
+                                    {group.items.map((item) => (
+                                        <li key={item.href}>
+                                            <Link
+                                                href={item.href}
+                                                className="inline-flex min-h-11 items-center rounded-sm transition-colors outline-none hover:text-white focus-visible:ring-3 focus-visible:ring-brand/40"
+                                            >
+                                                {item.label}
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ))}
+                    </nav>
                 </div>
 
                 <div className="flex flex-col items-center justify-between gap-3 pt-8 text-[11px] text-slate-400 sm:flex-row">

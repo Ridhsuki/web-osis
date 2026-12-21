@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import {
+    ArrowRight,
     ChevronLeft,
     ChevronRight,
     Image as ImageIcon,
@@ -10,6 +11,7 @@ import FadeUp from '@/components/fade-up';
 import GalleryLightbox from '@/components/gallery-lightbox';
 import SeoHead from '@/components/seo-head';
 import SmartImage from '@/components/smart-image';
+import { index as newsIndex } from '@/routes/news';
 import type { GalleryPagination, PublicGalleryItem } from '@/types';
 
 type GalleryIndexProps = {
@@ -173,6 +175,16 @@ export default function GalleryIndex({ items, pagination }: GalleryIndexProps) {
                                 pun untuk membuka pratinjau layar penuh
                                 (Lightbox).
                             </p>
+                            <Link
+                                href={newsIndex.url()}
+                                className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-brand transition outline-none hover:text-brand-hover focus-visible:ring-3 focus-visible:ring-brand/40 motion-reduce:transition-none sm:text-sm"
+                            >
+                                <span>Baca berita kegiatan terbaru</span>
+                                <ArrowRight
+                                    aria-hidden="true"
+                                    className="size-3.5"
+                                />
+                            </Link>
                         </div>
                     </FadeUp>
 
