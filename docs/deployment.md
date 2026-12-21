@@ -41,9 +41,16 @@ composer check-platform-reqs --no-dev
 
 The current lock file requires these PHP extensions: `ctype`, `date`, `dom`,
 `fileinfo`, `filter`, `hash`, `iconv`, `json`, `libxml`, `mbstring`, `openssl`,
-`pcre`, `session`, and `tokenizer`. The MySQL driver additionally requires
-`pdo_mysql`. Issue #55 also lists `xml`, `curl`, and `intl`; confirm all of them
-on the host with `php -m`. Do not assume the provider enables them.
+`pcre`, `session`, `tokenizer`, and `xmlwriter`. The MySQL driver additionally
+requires `pdo_mysql`. Issue #55 also lists `xml`, `curl`, and `intl`; confirm all
+of them on the host with `php -m`. Do not assume the provider enables them.
+
+`xmlwriter` is required by the `/sitemap.xml` endpoint, which uses PHP's
+`XMLWriter`. It must be enabled in the production PHP runtime. The hosting owner
+must verify it using both the actual PHP CLI and the web runtime. Run
+`composer check-platform-reqs --no-dev` on the host before deployment is
+considered complete. The shared-hosting provider's XMLWriter capability is
+unknown until that real-host verification is recorded.
 
 Unknown until the owner provides hosting details:
 
