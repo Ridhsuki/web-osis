@@ -385,6 +385,23 @@ describe('Public semantic HTML, headings, breadcrumbs, and internal links', () =
         expect(emptyHtml).toContain('Belum ada dokumentasi galeri.');
     });
 
+    it('home latest-news card keeps min-w-0 on metadata wrapper alongside Baca Artikel CTA', () => {
+        const html = renderHome();
+        const cardMatch = html.match(
+            /<a[^>]*href="\/berita\/berita-utama"[^>]*>[\s\S]*?<\/a>/,
+        );
+
+        expect(cardMatch).not.toBeNull();
+
+        const cardHtml = cardMatch![0];
+
+        expect(cardHtml).toContain('Baca Artikel');
+        expect(cardHtml).toContain('Publikasi Resmi Organisasi');
+        expect(cardHtml).toMatch(
+            /class="[^"]*flex[^"]*min-w-0[^"]*items-center[^"]*"[^>]*>[\s\S]*?Publikasi Resmi Organisasi[\s\S]*?<span[^>]*class="[^"]*shrink-0[^"]*"[^>]*>Baca Artikel<\/span>/,
+        );
+    });
+
     it('divisions keeps logical headings, section landmarks, and a safe member directory link', () => {
         const member = makeMember();
         const html = renderPublicPage(
