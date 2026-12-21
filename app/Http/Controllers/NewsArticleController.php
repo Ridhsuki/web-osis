@@ -11,7 +11,7 @@ use Inertia\Response;
 
 class NewsArticleController extends Controller
 {
-    private const int PER_PAGE = 4;
+    public const int PER_PAGE = 4;
 
     private const int RELATED_LIMIT = 2;
 
@@ -25,6 +25,7 @@ class NewsArticleController extends Controller
     public function index(): Response|RedirectResponse
     {
         $articles = NewsArticle::query()
+            ->published()
             ->select([
                 'id',
                 'title',
@@ -80,7 +81,10 @@ class NewsArticleController extends Controller
      */
     public function show(NewsArticle $slug): Response
     {
+        abort_unless($slug->isPublished(), 404);
+
         $relatedArticles = NewsArticle::query()
+            ->published()
             ->whereKeyNot($slug->id)
             ->orderByDesc('published_date')
             ->orderByDesc('id')

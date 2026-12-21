@@ -5,6 +5,7 @@ namespace App\Actions\Search;
 use App\Actions\Media\ResolveImageUrl;
 use App\Enums\Gender;
 use App\Http\Controllers\DivisionController;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -34,6 +35,7 @@ class BuildPublicSearchIndex
             ->selectRaw("'member' as entity_type, id, name as label, gender as secondary_value, photo_path as extra_value, vision_mission as search_body, 0 as sort_primary, NULL as sort_date");
 
         $newsQuery = DB::table('news_articles')
+            ->whereDate('published_date', '<=', CarbonImmutable::today()->toDateString())
             ->selectRaw("'news' as entity_type, id, title as label, slug as secondary_value, '' as extra_value, content as search_body, 0 as sort_primary, published_date as sort_date");
 
         $rows = $divisionsQuery
