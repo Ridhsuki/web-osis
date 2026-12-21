@@ -1,5 +1,6 @@
 import type { Auth } from '@/types/auth';
 import type { PublicSearchIndex } from '@/types/search';
+import type { SeoMetadata } from '@/types/seo';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -14,6 +15,7 @@ declare module '@inertiajs/core' {
             auth: Auth;
             sidebarOpen: boolean;
             publicSearch?: PublicSearchIndex;
+            seo?: SeoMetadata;
             [key: string]: unknown;
         };
     }

@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
     Check,
@@ -28,6 +28,7 @@ import {
 } from '@/components/admin';
 import type { PaginationMeta } from '@/components/admin';
 import InputError, { getFieldErrorProps } from '@/components/input-error';
+import SeoHead from '@/components/seo-head';
 import SmartImage from '@/components/smart-image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -582,7 +583,7 @@ export default function AdminHomepageMediaIndex({
 
     return (
         <>
-            <Head title="Beranda Media" />
+            <SeoHead title="Beranda Media" />
 
             <div className="flex flex-col gap-6">
                 <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

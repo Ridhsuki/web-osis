@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Seo\BuildSeoMetadata;
 use App\Models\GalleryItem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
@@ -13,6 +14,8 @@ class GalleryController extends Controller
     private const int PER_PAGE = 12;
 
     private const string FALLBACK_ALT = 'Foto dokumentasi kegiatan OSIS';
+
+    public function __construct(private readonly BuildSeoMetadata $buildSeoMetadata) {}
 
     /**
      * Render the paginated public Galeri page ordered newest first.
@@ -41,6 +44,7 @@ class GalleryController extends Controller
         $lastLinkIndex = $links->count() - 1;
 
         return Inertia::render('gallery/index', [
+            'seo' => $this->buildSeoMetadata->forGallery($items->currentPage(), $items->lastPage()),
             'items' => $items
                 ->getCollection()
                 ->map(fn (GalleryItem $item): array => [

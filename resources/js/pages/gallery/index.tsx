@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import {
     ChevronLeft,
     ChevronRight,
@@ -8,6 +8,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import FadeUp from '@/components/fade-up';
 import GalleryLightbox from '@/components/gallery-lightbox';
+import SeoHead from '@/components/seo-head';
 import SmartImage from '@/components/smart-image';
 import type { GalleryPagination, PublicGalleryItem } from '@/types';
 
@@ -150,7 +151,7 @@ export default function GalleryIndex({ items, pagination }: GalleryIndexProps) {
 
     return (
         <>
-            <Head title="Galeri" />
+            <SeoHead title="Galeri" />
 
             <div className="bg-white py-8 sm:py-16">
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

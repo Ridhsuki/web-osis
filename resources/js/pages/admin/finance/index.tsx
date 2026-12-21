@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import {
     Pencil,
     Plus,
@@ -28,6 +28,7 @@ import {
 } from '@/components/admin';
 import type { DataTableColumn, PaginationMeta } from '@/components/admin';
 import InputError, { getFieldErrorProps } from '@/components/input-error';
+import SeoHead from '@/components/seo-head';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -574,7 +575,7 @@ export default function AdminFinanceIndex({
 
     return (
         <>
-            <Head title="Dana OSIS" />
+            <SeoHead title="Dana OSIS" />
 
             <div className="flex flex-col gap-6">
                 <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

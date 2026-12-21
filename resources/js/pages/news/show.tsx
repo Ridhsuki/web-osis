@@ -1,6 +1,7 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { Calendar, ChevronLeft } from 'lucide-react';
 import FadeUp from '@/components/fade-up';
+import SeoHead from '@/components/seo-head';
 import SmartImage from '@/components/smart-image';
 import { formatIndonesianDate } from '@/lib/format-date';
 import { index as newsIndex, show as newsShow } from '@/routes/news';
@@ -14,7 +15,7 @@ type NewsShowProps = {
 export default function NewsShow({ article, relatedArticles }: NewsShowProps) {
     return (
         <>
-            <Head title={article.title} />
+            <SeoHead title={article.title} />
 
             <div className="bg-white py-10 sm:py-16">
                 <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Seo\BuildSeoMetadata;
 use App\Concerns\FiltersMembers;
 use App\Enums\Gender;
 use App\Models\Division;
@@ -18,6 +19,8 @@ class MemberController extends Controller
     use FiltersMembers;
 
     private const int PER_PAGE = 12;
+
+    public function __construct(private readonly BuildSeoMetadata $buildSeoMetadata) {}
 
     /**
      * Render the public Anggota directory with server-side filters and search.
@@ -88,6 +91,7 @@ class MemberController extends Controller
         $lastLinkIndex = $links->count() - 1;
 
         return Inertia::render('members', [
+            'seo' => $this->buildSeoMetadata->forMembers($filters, $members->currentPage(), $members->lastPage()),
             'members' => $members
                 ->getCollection()
                 ->map(fn (Member $member): array => [

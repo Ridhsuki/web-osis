@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
     Calendar,
@@ -27,6 +27,7 @@ import {
 } from '@/components/admin';
 import type { DataTableColumn, PaginationMeta } from '@/components/admin';
 import InputError, { getFieldErrorProps } from '@/components/input-error';
+import SeoHead from '@/components/seo-head';
 import SmartImage from '@/components/smart-image';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -331,7 +332,7 @@ export default function AdminNewsIndex({
 
     return (
         <>
-            <Head title="Berita" />
+            <SeoHead title="Berita" />
 
             <div className="flex flex-col gap-6">
                 <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

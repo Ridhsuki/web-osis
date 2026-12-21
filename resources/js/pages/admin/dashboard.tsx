@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
     ArrowUpRight,
@@ -8,6 +8,7 @@ import {
     Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import SeoHead from '@/components/seo-head';
 import SmartImage from '@/components/smart-image';
 import { adminQuickActions } from '@/lib/admin-navigation';
 import { cn } from '@/lib/utils';
@@ -153,7 +154,7 @@ export default function AdminDashboard({
 
     return (
         <>
-            <Head title="Dashboard Admin" />
+            <SeoHead title="Dashboard Admin" />
 
             <div className="flex flex-col gap-8">
                 <header>

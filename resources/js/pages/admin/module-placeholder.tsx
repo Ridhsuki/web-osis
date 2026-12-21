@@ -1,5 +1,6 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { ArrowLeft, Clock } from 'lucide-react';
+import SeoHead from '@/components/seo-head';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes/admin';
@@ -20,7 +21,7 @@ export default function AdminModulePlaceholder({
 }: AdminModulePlaceholderProps) {
     return (
         <>
-            <Head title={module.title} />
+            <SeoHead title={module.title} />
 
             <section
                 aria-labelledby="admin-module-placeholder-heading"

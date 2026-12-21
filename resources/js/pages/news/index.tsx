@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import {
     ArrowRight,
     Calendar,
@@ -7,6 +7,7 @@ import {
     Newspaper,
 } from 'lucide-react';
 import FadeUp from '@/components/fade-up';
+import SeoHead from '@/components/seo-head';
 import SmartImage from '@/components/smart-image';
 import { formatIndonesianDate } from '@/lib/format-date';
 import { show as newsShow } from '@/routes/news';
@@ -135,7 +136,7 @@ function NewsPaginationControls({
 export default function NewsIndex({ articles, pagination }: NewsIndexProps) {
     return (
         <>
-            <Head title="Berita" />
+            <SeoHead title="Berita" />
 
             <div className="bg-white py-8 sm:py-16">
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

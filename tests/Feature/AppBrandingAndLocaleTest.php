@@ -16,16 +16,38 @@ test('application branding, locale, and timezone configuration resolve to Indone
 });
 
 test('root Inertia template renders Indonesian language, OSIS title, and default metadata', function () {
-    $response = $this->get(route('login'));
-
-    $response->assertOk()
+    $this->get(route('home'))
+        ->assertOk()
         ->assertSee('<html lang="id"', false)
         ->assertDontSee('<html lang="id" class="dark"', false)
-        ->assertSee('<title>OSIS SMP Baitul Quran Yogyakarta</title>', false)
+        ->assertSee('Beranda - OSIS SMP Baitul Quran Yogyakarta</title>', false)
         ->assertSee('name="description"', false)
-        ->assertSee('content="Website resmi OSIS SMP Baitul Quran Yogyakarta."', false)
         ->assertSee('name="application-name"', false)
         ->assertSee('content="OSIS SMP Baitul Quran Yogyakarta"', false);
+
+    $this->get(route('login'))
+        ->assertOk()
+        ->assertSee('<html lang="id"', false)
+        ->assertSee('Masuk Admin - OSIS SMP Baitul Quran Yogyakarta</title>', false)
+        ->assertSee('name="robots"', false)
+        ->assertSee('content="noindex, nofollow"', false)
+        ->assertSee('name="application-name"', false)
+        ->assertSee('content="OSIS SMP Baitul Quran Yogyakarta"', false);
+
+    $fallbackHtml = view('app', [
+        'page' => [
+            'component' => 'home',
+            'props' => [],
+            'url' => '/',
+            'version' => '',
+        ],
+    ])->render();
+
+    expect($fallbackHtml)
+        ->toContain('<html lang="id"')
+        ->toContain('<title data-inertia="">OSIS SMP Baitul Quran Yogyakarta</title>')
+        ->toContain('content="Website resmi OSIS SMP Baitul Quran Yogyakarta."')
+        ->toContain('content="OSIS SMP Baitul Quran Yogyakarta"');
 });
 
 test('Inertia responses share the OSIS application name', function () {

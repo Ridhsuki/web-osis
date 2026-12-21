@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import { AlertCircle, Layers, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useRef, useState } from 'react';
@@ -17,6 +17,7 @@ import {
 } from '@/components/admin';
 import type { DataTableColumn } from '@/components/admin';
 import InputError, { getFieldErrorProps } from '@/components/input-error';
+import SeoHead from '@/components/seo-head';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -248,7 +249,7 @@ export default function AdminDivisionsIndex({
 
     return (
         <>
-            <Head title="Divisi" />
+            <SeoHead title="Divisi" />
 
             <div className="flex flex-col gap-6">
                 <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

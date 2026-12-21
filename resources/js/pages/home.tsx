@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import {
     ArrowRight,
     ArrowUpRight,
@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import FadeUp from '@/components/fade-up';
 import SectionHeading from '@/components/section-heading';
+import SeoHead from '@/components/seo-head';
 import SmartImage from '@/components/smart-image';
 import { cn } from '@/lib/utils';
 
@@ -101,7 +102,7 @@ export default function Home({
 }: HomeProps) {
     return (
         <>
-            <Head title="Beranda" />
+            <SeoHead title="Beranda" />
 
             {/* 1. Hero */}
             <section className="overflow-hidden bg-surface">

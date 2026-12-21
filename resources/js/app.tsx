@@ -14,7 +14,6 @@ const appName =
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     serverHead: () => [
-        `<meta data-inertia="description" name="description" content="Website resmi ${appName}." />`,
         `<meta data-inertia="application-name" name="application-name" content="${appName}" />`,
     ],
     layout: (name) => {
