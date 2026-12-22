@@ -16,13 +16,16 @@ local `.env` file. Do not commit real credentials. Then run:
 php artisan migrate
 ```
 
-The owner's local LAMP/XAMPP server is MariaDB 10.4.32. It is not MySQL 8.4:
+The owner's local LAMP/XAMPP server is MariaDB 10.4.32. It is not MySQL 8.4 and is
+not part of the verified CI matrix:
 
 - Use `utf8mb4` with a portable collation such as `utf8mb4_unicode_ci`.
 - Do not use MySQL 8-only collations such as `utf8mb4_0900_ai_ci`.
 - Do not use MySQL 8-only JSON functions, DDL, or query syntax.
-- CI and production target MySQL 8.4. MariaDB 10.4 is a local-development
-  convenience, not a production target.
+- CI and the production deployment target MySQL 8.4. MariaDB 10.4 is an unverified
+  legacy local-development reference, not a production target and not a
+  CI-verified compatibility claim. Production database runtime verification is
+  owner-managed and has not been performed.
 
 The owner starts and stops XAMPP manually. Laravel never starts, stops, or
 reconfigures the database service.
@@ -54,9 +57,11 @@ Laravel's SQLite connector to issue `PRAGMA foreign_keys = ON` for every connect
 
 The application defines eight portable domain tables alongside Laravel's authentication
 and infrastructure tables (`users`, `password_reset_tokens`, `sessions`, `cache`, `jobs`).
-All domain tables run from a single migration set across MySQL 8.4, MariaDB 10.4, and
-SQLite without engine-specific column types (`ENUM`, `JSON`), generated columns, database
-`CHECK` constraints, or prefix indexes.
+All domain tables run from a single migration set on the verified database targets:
+MySQL 8.4 (CI and production target) and SQLite (local development and CI
+compatibility). MariaDB 10.4 is an unverified legacy local reference, not a
+CI-verified target. The schema avoids engine-specific column types (`ENUM`, `JSON`),
+generated columns, database `CHECK` constraints, and prefix indexes.
 
 ### Tables and relationships
 
@@ -90,12 +95,12 @@ Eloquent backed-enum casts and Laravel `Rule::enum(...)` validation reject inval
 
 ### Charset, collation, and normalization
 
-- MySQL and MariaDB connections use `utf8mb4` with `utf8mb4_unicode_ci` (never `utf8mb4_0900_*`, which MariaDB 10.4 does not support).
-- Indexed `string` columns stay at or below 191 characters (`divisions.name`, `divisions.name_key`, `news_articles.slug`, `members.name`, `finance_transactions.category`) so composite and unique indexes remain within InnoDB index key limits across MariaDB 10.4 and MySQL 8.4.
+- MySQL connections use `utf8mb4` with `utf8mb4_unicode_ci`. Avoid `utf8mb4_0900_*` collations, which the unverified legacy MariaDB 10.4 local server does not support.
+- Indexed `string` columns stay at or below 191 characters (`divisions.name`, `divisions.name_key`, `news_articles.slug`, `members.name`, `finance_transactions.category`) so composite and unique indexes remain within InnoDB index key limits on MySQL 8.4 and on the unverified legacy MariaDB 10.4 local server.
 - Uniqueness semantics do not depend on database collation because every unique string column is normalized at the application layer before persistence:
     - `User` trims and lowercases `username` and `email` (storing blank emails as `null`) in model mutators, `ProfileUpdateRequest`, and `UserSeeder`, backed by unique database indexes.
     - `NewsArticle` uses `App\Concerns\GeneratesUniqueSlug` to transliterate Indonesian titles and generate deterministic collision-safe slugs (`-2`, `-3`, ...) on create when no explicit slug is supplied, keeps existing slugs stable on update unless explicitly regenerated, normalizes `slug` to lowercase/trimmed on assignment, and binds `/berita/{slug}` routes by `slug`, backed by a unique index.
-    - `Division` preserves trimmed user-entered casing in `name` while storing a separate non-fillable, hidden `name_key` column (`string(191)`) with a unique index. `Division::normalizeNameKey()` derives `name_key` deterministically via `Str::lower(trim($name))` on assignment and inside a `saving` model hook whenever `name` is set or updated. Because `name_key` is always lowercase and trimmed, SQLite (`BINARY` comparison) and MySQL/MariaDB (`utf8mb4_unicode_ci`) enforce identical case-insensitive uniqueness without relying on database collation, generated columns, or functional indexes, while keeping the display value in `name` untouched.
+    - `Division` preserves trimmed user-entered casing in `name` while storing a separate non-fillable, hidden `name_key` column (`string(191)`) with a unique index. `Division::normalizeNameKey()` derives `name_key` deterministically via `Str::lower(trim($name))` on assignment and inside a `saving` model hook whenever `name` is set or updated. Because `name_key` is always lowercase and trimmed, SQLite (`BINARY` comparison) and MySQL 8.4 (`utf8mb4_unicode_ci`) enforce identical case-insensitive uniqueness without relying on database collation, generated columns, or functional indexes, while keeping the display value in `name` untouched.
     - `HomepageSlot` enforces lowercase enum values (`hero`, `banner`) with a unique index on `slot`.
 
 ### Indexes and query paths
@@ -112,8 +117,9 @@ Eloquent backed-enum casts and Laravel `Rule::enum(...)` validation reject inval
 ### Homepage media slots
 
 - `homepage_slots` holds exactly two structural rows keyed `hero` and `banner`. The
-  `slot` column is unique, so the database rejects a duplicate slot row on MySQL 8.x,
-  MariaDB 10.4, and SQLite. `homepage_media_id` stays non-unique on purpose: one media
+  `slot` column is unique, so the database rejects a duplicate slot row on the
+  verified targets MySQL 8.4 and SQLite (and is designed to do the same on the
+  unverified legacy MariaDB 10.4 local server). `homepage_media_id` stays non-unique on purpose: one media
   item may fill both slots.
 - `HomepageSlotSeeder` ensures both structural rows exist in every environment,
   including production, because `DatabaseSeeder` always calls it. It uses

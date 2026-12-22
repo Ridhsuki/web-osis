@@ -211,8 +211,8 @@ Division, gender, and search combine with AND semantics. The search's name and
 vision/mission conditions stay grouped in their own OR clause. User wildcards `%`,
 `_`, and the explicit escape character `!` are escaped, and the query uses
 `LIKE ? ESCAPE '!'` with bound parameters so the three values match literally on
-SQLite, MySQL, and MariaDB. Search normalizes the term to lowercase and compares it
-against `LOWER(...)` so matching is case-insensitive on every engine.
+the verified database targets SQLite and MySQL 8.4. Search normalizes the term to lowercase and compares it
+against `LOWER(...)` so matching is case-insensitive on both verified engines.
 
 Invalid filter values are ignored instead of rejected: the page still renders, the
 invalid value never becomes an active filter, and it is not forwarded to pagination

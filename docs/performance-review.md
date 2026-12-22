@@ -144,6 +144,8 @@ database:
 
 The local server is MariaDB, not MySQL 8.4. The MySQL 8.4 job in GitHub Actions runs
 the same migrations and the full Pest suite, including the query-budget tests.
+MariaDB 10.4 is not part of the verified CI matrix, so these local plans are
+lab observations, not a verified compatibility claim.
 
 ## Query budgets
 
@@ -204,8 +206,9 @@ single source for the public budgets.
 - **Divisi roster size:** each paginated division still renders its full member
   roster. The roster is bounded by organization size, and `/anggota?division_id=`
   provides the paginated directory for a specific division.
-- **MySQL 8.4 plans:** query plans were verified on local MariaDB and SQLite. The
-  MySQL 8.4 CI job verifies behavior and schema, not `EXPLAIN` output.
+- **Query plans:** plans were inspected on the local MariaDB server and SQLite only. The
+  MySQL 8.4 CI job verifies behavior and schema, not `EXPLAIN` output, and MariaDB
+  10.4 is not part of the verified CI matrix.
 
 ## Phase 53: image SEO, Core Web Vitals, and upload optimization (Issue #52)
 
