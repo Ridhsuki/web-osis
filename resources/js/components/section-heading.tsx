@@ -23,7 +23,7 @@ export default function SectionHeading({
     return (
         <div className={cn('max-w-2xl', className)}>
             {eyebrow && (
-                <p className="mb-2 text-xs font-semibold tracking-widest text-brand uppercase">
+                <p className="mb-2 text-xs font-semibold tracking-widest text-brand-hover uppercase">
                     {eyebrow}
                 </p>
             )}
@@ -39,7 +39,7 @@ export default function SectionHeading({
                 {title}
             </Heading>
             {description && (
-                <p className="mt-3 text-sm leading-relaxed text-ink-muted sm:text-base">
+                <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
                     {description}
                 </p>
             )}

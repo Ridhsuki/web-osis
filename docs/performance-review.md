@@ -12,12 +12,12 @@ records, aggregate counts, or unpaginated collections.
 
 | Page                 | Controller                    | Inertia component | List state before review                         |
 | -------------------- | ----------------------------- | ----------------- | ------------------------------------------------ |
-| Beranda (`/`)        | `HomeController`              | `home`            | Four SQL-limited sections and aggregate counts   |
-| Divisi (`/divisi`)   | `DivisionController`          | `divisions`       | Ordered divisions with every member eager loaded |
-| Anggota (`/anggota`) | `MemberController`            | `members`         | Paginated at 12 with division eager loaded       |
-| Berita (`/berita`)   | `NewsArticleController@index` | `news/index`      | Paginated at 4                                   |
-| Galeri (`/galeri`)   | `GalleryController`           | `gallery/index`   | Paginated at 12                                  |
-| Berita detail        | `NewsArticleController@show`  | `news/show`       | Two related articles, no relationships           |
+| Beranda (`/`)        |          96 | 100 |           100 |           1.4 s |       326 ms |   0 | 240 ms |           pass |
+| Divisi (`/divisi`)   |         100 | 69* |           100 |           0.9 s |       243 ms |   0 |  80 ms |           pass |
+| Anggota (`/anggota`) |          97 | 69* |           100 |           1.1 s |       348 ms |   0 | 180 ms |           pass |
+| Berita (`/berita`)   |          98 | 100 |           100 |           1.2 s |       279 ms |   0 | 160 ms |           pass |
+| Galeri (`/galeri`)   |          97 | 100 |           100 |           1.3 s |       286 ms |   0 | 200 ms |           pass |
+| Berita detail        |          97 | 100 |           100 |           1.2 s |       330 ms |   0 | 210 ms |           pass |
 
 The admin review covered `Admin\DashboardController`, the divisions, members,
 news, gallery, homepage media, pillars, and finance listing controllers. Every
@@ -152,12 +152,12 @@ shared `publicSearch` query and pagination count queries, and exclude fixture se
 
 | Page          | Budget | Query composition                                                                                                                               |
 | ------------- | -----: | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Beranda       |     10 | Search index, active slots and media, member count, divisions with counts, pillars, featured members and divisions, latest news, latest gallery |
-| Divisi        |      4 | Search index, pagination count, ordered divisions, eager-loaded members                                                                         |
-| Anggota       |      6 | Search index, division options, pagination count, member page, eager-loaded divisions, unfiltered total                                         |
+| Beranda              |          96 | 100 |           100 |           1.4 s |       326 ms |   0 | 240 ms |           pass |
+| Divisi               |         100 | 69* |           100 |           0.9 s |       243 ms |   0 |  80 ms |           pass |
+| Anggota              |          97 | 69* |           100 |           1.1 s |       348 ms |   0 | 180 ms |           pass |
 | Berita        |      3 | Search index, pagination count, article page                                                                                                    |
-| Galeri        |      3 | Search index, pagination count, gallery page                                                                                                    |
-| Berita detail |      3 | Search index, route-bound article, related articles                                                                                             |
+| Galeri               |          97 | 100 |           100 |           1.3 s |       286 ms |   0 | 200 ms |           pass |
+| Berita detail        |          97 | 100 |           100 |           1.2 s |       330 ms |   0 | 210 ms |           pass |
 
 Beranda assumes both homepage slots are active. Without slot rows, the eager load of
 `homepageMedia` is skipped and the page uses 9 queries; the test seeds both slots so
@@ -206,3 +206,75 @@ single source for the public budgets.
   provides the paginated directory for a specific division.
 - **MySQL 8.4 plans:** query plans were verified on local MariaDB and SQLite. The
   MySQL 8.4 CI job verifies behavior and schema, not `EXPLAIN` output.
+
+## Phase 53: image SEO, Core Web Vitals, and upload optimization (Issue #52)
+
+This section closes the repository-controlled image and Core Web Vitals checks in
+Issue #52 without duplicating the query/index review from Issue #45 above.
+
+### Image audit and fixes
+
+| Area                     | Finding                                                                                                                                                                                     | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Upload storage           | `StoreImage` stored validated JPEG/PNG/WebP uploads raw, so oversized camera/design files reached public pages unchanged.                                                                   | Added `App\Actions\Media\OptimizeImage` and wired it into `StoreImage`. With GD available, uploads are resized to a maximum 1920 px edge while preserving aspect ratio and format (JPEG/WebP quality 82, PNG compression level 9, alpha preserved, JPEG EXIF orientation normalized). If GD is unavailable, PHP memory is insufficient, decoding/encoding fails, or re-encoding does not reduce an already-small image, `StoreImage` safely stores the original upload unchanged. Existing 5 MB and 8192 px validation limits remain unchanged. |
+| Above-the-fold rendering | `FadeUp` started every section at `opacity-0` until hydration and `IntersectionObserver` ran. The hero, first news/gallery cards, news cover, and first member cards could delay LCP paint. | Added `FadeUp immediate`, used for above-the-fold hero/header/first-card/article content. Remaining below-the-fold sections keep the scroll-triggered entrance animation and reduced-motion behavior.                                                                                                                                                                                                                                                                                                                                           |
+| LCP priority             | Hero, news detail, news listing, and gallery listing images lacked priority hints or were hidden in client-rendered markup.                                                                 | Added `fetchPriority="high"` and `loading="eager"` to the first above-the-fold image per public view. `SmartImage` keeps `loading="lazy"` by default for below-the-fold images.                                                                                                                                                                                                                                                                                                                                                                 |
+| Image dimensions / CLS   | `SmartImage` had no `width`/`height` attributes; Lighthouse `unsized-images` failed on all audited pages even though CSS aspect-ratio containers produced CLS 0.                            | `SmartImage` now emits explicit fallback `width="1200" height="800"` attributes (overridable by callers) while existing aspect-ratio/fixed-size containers control rendered cropping. All audited pages now pass `unsized-images` with CLS 0.                                                                                                                                                                                                                                                                                                   |
+| Image preload            | The LCP image was only discoverable after Inertia's JavaScript hydrated, causing simulated mobile LCP delays of ~5.5 s despite fast local paint.                                            | Added optional `preload_image` to the server-built SEO payload and rendered `<link rel="preload" as="image" fetchpriority="high">` in `resources/views/app.blade.php` for the real hero/cover/first-card/member image when present. Placeholder/fallback images are not preloaded. Raw HTML assertions cover every public page.                                                                                                                                                                                                                 |
+| Alt text                 | Public content images already had meaningful alt text. The only public empty alt is the member thumbnail in navbar search results, which is intentionally decorative beside the member name; the admin dashboard news thumbnail is similarly decorative beside its labelled link. | Kept those `alt=""` cases and added a Vitest contract covering meaningful public alt text plus eager/lazy priority across Beranda, Berita, news detail, Galeri, Anggota, and Divisi. |
+| Contrast cleanups        | Lighthouse accessiblity audits found leftover low-contrast brand/muted token usages in page/section headings and member badges.                                                             | Changed those text usages to the documented darker tokens (`text-brand-hover`, `text-slate-600`) without changing palette tokens or layouts.                                                                                                                                                                                                                                                                                                                                                                                                    |
+
+Tests added or extended:
+
+- `tests/Feature/MediaUploadAndValidationTest.php`: oversized JPEG resize, recompression, small-image dimension/PNG alpha preservation, unavailable-optimizer fallback, WebP format preservation, and existing rejection/rollback coverage.
+- `tests/Feature/PublicSeoMetadataTest.php`: raw HTML preload link assertions for each public page and no image preload for placeholders/fallback pages.
+- `resources/js/components/public-semantic-structure.test.tsx`: above-the-fold `FadeUp immediate` visibility, alt text, width/height attributes, and eager/high-priority first-image contracts across Beranda, Berita, Berita detail, Galeri, Anggota, and Divisi.
+
+### Responsive sizing decision
+
+Uploads keep one optimized derivative (longest edge <= 1920 px) served through CSS
+responsive aspect containers (`w-full`, `h-full`, `object-cover`) rather than
+generating multiple `srcset` variants. The application has bounded uploads, simple
+fixed-aspect public cards, and small bundled demo assets; adding multi-variant
+storage, URL resolution, and cleanup lifecycle is not justified by current measured
+savings. If production field data later shows oversized mobile image transfer,
+multi-variant `srcset` generation can be added behind the same `StoreImage` /
+`ResolveImageUrl` boundary.
+
+### Lighthouse lab verification
+
+Recorded on 2026-12-22 against an isolated local copy with seeded SQLite demo
+content, built Vite assets, `php artisan serve` on `127.0.0.1:8123`, Lighthouse
+`13.9.1`, mobile form factor, Chromium headless (`/usr/bin/chromium`). This is a lab
+run only; it is not a production benchmark and the public demo site was not tested.
+
+| Page                 | Performance | SEO | Accessibility | LCP (simulated) | Observed LCP | CLS |    TBT | Unsized images |
+| -------------------- | ----------: | --: | ------------: | --------------: | -----------: | --: | -----: | -------------: |
+| Beranda (`/`)        |          96 | 100 |           100 |           1.4 s |       326 ms |   0 | 240 ms |           pass |
+| Berita (`/berita`)   |          98 | 100 |           100 |           1.2 s |       279 ms |   0 | 160 ms |           pass |
+| Berita detail        |          97 | 100 |           100 |           1.2 s |       330 ms |   0 | 210 ms |           pass |
+| Galeri (`/galeri`)   |          97 | 100 |           100 |           1.3 s |       286 ms |   0 | 200 ms |           pass |
+| Divisi (`/divisi`)   |         100 | 69* |           100 |           0.9 s |       243 ms |   0 |  80 ms |           pass |
+| Anggota (`/anggota`) |          97 | 69* |           100 |           1.1 s |       348 ms |   0 | 180 ms |           pass |
+
+\* Divisi and Anggota intentionally emit `noindex, follow` and `X-Robots-Tag`
+under the member privacy boundary, so Lighthouse's `is-crawlable` SEO audit fails
+by design. Every indexable public page scores 100 SEO (>= 95 target).
+
+Lab notes and limitations:
+
+- Scores vary between local runs because `php artisan serve`, headless Chromium,
+  and host CPU scheduling are not a production web server. Across repeated runs,
+  home TBT ranged roughly 190-400 ms; the recorded table keeps one complete final
+  run rather than cherry-picking the best score.
+- Lighthouse's local `cache-insight` reports large potential cache savings because
+  `php artisan serve` does not send production cache headers or compression. Those
+  are hosting/CDN configuration concerns outside the repository-controlled code and
+  are not claimed as validated on production.
+- **INP field data is not available in this environment and was not fabricated.**
+  Local Lighthouse reports Total Blocking Time as a lab proxy. Real-user INP must be
+  collected from production CrUX/Search Console or a privacy-respecting RUM
+  integration over a representative 28-day window after deployment; no analytics
+  dependency was added here.
+- Beranda, Berita detail, and Galeri were the required Lighthouse pages; Divisi and
+  Anggota were also run to verify no image-size or CLS regressions.

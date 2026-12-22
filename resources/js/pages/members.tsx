@@ -315,10 +315,10 @@ export default function Members({
 
             <div className="bg-white py-8 sm:py-16">
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <FadeUp>
+                    <FadeUp immediate>
                         <div className="mb-7 flex flex-col justify-between gap-4 sm:mb-10 sm:gap-6 md:flex-row md:items-end">
                             <div>
-                                <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-1 text-xs font-semibold text-brand">
+                                <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-1 text-xs font-semibold text-brand-hover">
                                     <Users
                                         aria-hidden="true"
                                         className="size-3.5"
@@ -366,7 +366,7 @@ export default function Members({
                         </div>
                     </FadeUp>
 
-                    <FadeUp delay={80}>
+                    <FadeUp immediate delay={80}>
                         <div className="mb-7 flex flex-col justify-between gap-3.5 rounded-2xl bg-surface p-3.5 sm:mb-10 sm:gap-4 sm:rounded-3xl sm:p-5 lg:flex-row lg:items-center">
                             <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
                                 <span className="mr-1 inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-slate-600">
@@ -501,12 +501,14 @@ export default function Members({
                                         {members.map((member, index) => (
                                             <FadeUp
                                                 key={member.id}
+                                                immediate={index < 4}
                                                 delay={(index % 4) * 60}
                                             >
                                                 <MemberCard
                                                     member={member}
                                                     variant="grid"
                                                     headingLevel="h2"
+                                                    priority={index === 0}
                                                     onSelect={
                                                         handleSelectMember
                                                     }

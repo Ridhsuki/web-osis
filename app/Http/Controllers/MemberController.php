@@ -91,7 +91,12 @@ class MemberController extends Controller
         $lastLinkIndex = $links->count() - 1;
 
         return Inertia::render('members', [
-            'seo' => $this->buildSeoMetadata->forMembers($filters, $members->currentPage(), $members->lastPage()),
+            'seo' => $this->buildSeoMetadata->forMembers(
+                $filters,
+                $members->currentPage(),
+                $members->lastPage(),
+                $members->getCollection()->first()?->photo_url,
+            ),
             'members' => $members
                 ->getCollection()
                 ->map(fn (Member $member): array => [

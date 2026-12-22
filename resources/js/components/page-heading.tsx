@@ -27,7 +27,7 @@ export default function PageHeading({
         >
             <div className="max-w-2xl">
                 {eyebrow && (
-                    <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-1 text-xs font-semibold text-brand">
+                    <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-1 text-xs font-semibold text-brand-hover">
                         {eyebrowIcon}
                         <span>{eyebrow}</span>
                     </div>

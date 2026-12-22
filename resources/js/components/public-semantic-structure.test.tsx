@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import FadeUp from '@/components/fade-up';
 import PublicLayout from '@/layouts/public-layout';
 import Divisions from '@/pages/divisions';
 import GalleryIndex from '@/pages/gallery/index';
@@ -703,5 +704,198 @@ describe('Public semantic HTML, headings, breadcrumbs, and internal links', () =
         expectPublicPageStructure(emptyHtml);
         expect(emptyHtml).toContain('Belum ada foto dokumentasi di galeri');
         expect(extractHrefs(emptyHtml)).toContain('/berita');
+    });
+
+    it('fade-up can render above-the-fold content immediately', () => {
+        const immediateHtml = renderToStaticMarkup(
+            <FadeUp immediate>
+                <img src="/images/hero.jpg" alt="Hero" />
+            </FadeUp>,
+        );
+        const deferredHtml = renderToStaticMarkup(
+            <FadeUp>
+                <img src="/images/related.jpg" alt="Terkait" />
+            </FadeUp>,
+        );
+
+        expect(immediateHtml).toContain('opacity-100');
+        expect(immediateHtml).not.toContain('opacity-0');
+        expect(deferredHtml).toContain('opacity-0');
+    });
+
+    it('public content images have meaningful alt text and prioritize above-the-fold images', () => {
+        const imageTag = (html: string, src: string): string => {
+            const match = html.match(
+                new RegExp(`<img(?=[\\s>])[^>]*src="${src}"[^>]*>`),
+            );
+
+            expect(match).not.toBeNull();
+
+            return match![0];
+        };
+
+        const expectMeaningfulAlts = (html: string): void => {
+            const images = html.match(/<img(?=[\s>])[^>]*>/g) ?? [];
+
+            expect(images.length).toBeGreaterThan(0);
+
+            for (const image of images) {
+                expect(image).not.toMatch(/\balt=""/);
+                expect(image).toMatch(/\balt="[^"]+"/);
+                expect(image).toMatch(/\bwidth="[1-9]\d*"/);
+                expect(image).toMatch(/\bheight="[1-9]\d*"/);
+            }
+        };
+
+        const homeHtml = renderHome();
+        expectMeaningfulAlts(homeHtml);
+        expect(imageTag(homeHtml, '/images/hero.jpg')).toContain(
+            'loading="eager"',
+        );
+        expect(imageTag(homeHtml, '/images/hero.jpg')).toMatch(
+            /fetchpriority="high"/i,
+        );
+        expect(imageTag(homeHtml, '/images/banner.jpg')).toContain(
+            'loading="lazy"',
+        );
+        expect(imageTag(homeHtml, '/images/banner.jpg')).not.toMatch(
+            /fetchpriority=/i,
+        );
+
+        const article: PublicNewsDetail = {
+            id: 1,
+            title: 'Pelantikan Pengurus OSIS 2026',
+            slug: 'pelantikan-pengurus-osis-2026',
+            content: 'Isi berita lengkap.',
+            published_date: '2026-04-12',
+            image_url: '/images/news.jpg',
+        };
+        const newsIndexHtml = renderPublicPage(
+            <NewsIndex
+                articles={[
+                    makeNewsCard(),
+                    makeNewsCard({
+                        id: 2,
+                        slug: 'berita-kedua',
+                        title: 'Berita Kedua',
+                        image_url: '/images/news-2.jpg',
+                    }),
+                ]}
+                pagination={makePagination({ total: 2 })}
+            />,
+            { url: '/berita' },
+        );
+        expectMeaningfulAlts(newsIndexHtml);
+        expect(imageTag(newsIndexHtml, '/images/news.jpg')).toContain(
+            'loading="eager"',
+        );
+        expect(imageTag(newsIndexHtml, '/images/news.jpg')).toMatch(
+            /fetchpriority="high"/i,
+        );
+        expect(imageTag(newsIndexHtml, '/images/news-2.jpg')).toContain(
+            'loading="lazy"',
+        );
+        expect(imageTag(newsIndexHtml, '/images/news-2.jpg')).not.toMatch(
+            /fetchpriority=/i,
+        );
+
+        const newsDetailHtml = renderPublicPage(
+            <NewsShow
+                article={article}
+                relatedArticles={[
+                    makeNewsCard({ image_url: '/images/related.jpg' }),
+                ]}
+            />,
+            { url: '/berita/pelantikan-pengurus-osis-2026' },
+        );
+        expectMeaningfulAlts(newsDetailHtml);
+        expect(imageTag(newsDetailHtml, '/images/news.jpg')).toContain(
+            'loading="eager"',
+        );
+        expect(imageTag(newsDetailHtml, '/images/news.jpg')).toMatch(
+            /fetchpriority="high"/i,
+        );
+        expect(imageTag(newsDetailHtml, '/images/related.jpg')).toContain(
+            'loading="lazy"',
+        );
+
+        const galleryHtml = renderPublicPage(
+            <GalleryIndex
+                items={[
+                    makeGalleryItem(),
+                    makeGalleryItem({
+                        id: 2,
+                        title: 'Dokumentasi Kedua',
+                        image_url: '/images/gallery-2.jpg',
+                    }),
+                ]}
+                pagination={makePagination({ total: 2 })}
+            />,
+            { url: '/galeri' },
+        );
+        expectMeaningfulAlts(galleryHtml);
+        expect(imageTag(galleryHtml, '/images/gallery.jpg')).toContain(
+            'loading="eager"',
+        );
+        expect(imageTag(galleryHtml, '/images/gallery.jpg')).toMatch(
+            /fetchpriority="high"/i,
+        );
+        expect(imageTag(galleryHtml, '/images/gallery-2.jpg')).toContain(
+            'loading="lazy"',
+        );
+
+        const memberHtml = renderPublicPage(
+            <Members
+                members={[
+                    makeMember(),
+                    makeMember({
+                        id: 2,
+                        name: 'Santri Kedua',
+                        photo_url: '/images/member-2.jpg',
+                    }),
+                ]}
+                divisions={[{ id: 1, name: 'Divisi Humas' }]}
+                filters={{ division_id: null, gender: null, q: null }}
+                pagination={makePagination({ total: 2 })}
+                total_members={2}
+            />,
+            { url: '/anggota' },
+        );
+        expectMeaningfulAlts(memberHtml);
+        expect(memberHtml).toContain('alt="Foto Santri Rahasia"');
+        expect(imageTag(memberHtml, '/images/member.jpg')).toContain(
+            'loading="eager"',
+        );
+        expect(imageTag(memberHtml, '/images/member.jpg')).toMatch(
+            /fetchpriority="high"/i,
+        );
+        expect(imageTag(memberHtml, '/images/member-2.jpg')).toContain(
+            'loading="lazy"',
+        );
+        expect(imageTag(memberHtml, '/images/member-2.jpg')).not.toMatch(
+            /fetchpriority=/i,
+        );
+
+        const divisionsHtml = renderPublicPage(
+            <Divisions
+                divisions={[
+                    {
+                        id: 1,
+                        name: 'Divisi Humas',
+                        sort_order: 1,
+                        members: [makeMember()],
+                    },
+                ]}
+                pagination={makePagination({ total: 1 })}
+            />,
+            { url: '/divisi' },
+        );
+        expectMeaningfulAlts(divisionsHtml);
+        expect(imageTag(divisionsHtml, '/images/member.jpg')).toContain(
+            'loading="lazy"',
+        );
+        expect(imageTag(divisionsHtml, '/images/member.jpg')).not.toMatch(
+            /fetchpriority=/i,
+        );
     });
 });

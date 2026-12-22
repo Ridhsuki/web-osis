@@ -22,6 +22,7 @@ use Laravel\Fortify\Features;
  *     canonical: list<string>,
  *     meta_name: array<string, list<string>>,
  *     meta_property: array<string, list<string>>,
+ *     preload_images: list<array{href: string, fetchpriority: string}>,
  * }
  */
 function parseRawHtmlHead(string $html): array
@@ -62,11 +63,22 @@ function parseRawHtmlHead(string $html): array
         }
     }
 
+    $preloadImages = [];
+    foreach ($xpath->query('//head/link[@rel="preload"][@as="image"]') ?: [] as $node) {
+        if ($node instanceof DOMElement) {
+            $preloadImages[] = [
+                'href' => $node->getAttribute('href'),
+                'fetchpriority' => $node->getAttribute('fetchpriority'),
+            ];
+        }
+    }
+
     return [
         'title' => $titles,
         'canonical' => $canonicals,
         'meta_name' => $metaByName,
         'meta_property' => $metaByProperty,
+        'preload_images' => $preloadImages,
     ];
 }
 
@@ -225,7 +237,8 @@ test('homepage and article detail fall back to the default raster og image when 
         $head = parseRawHtmlHead($html);
 
         expect($head['meta_property']['og:image'] ?? [])->toBe([$expectedFallback])
-            ->and($head['meta_name']['twitter:image'] ?? [])->toBe([$expectedFallback]);
+            ->and($head['meta_name']['twitter:image'] ?? [])->toBe([$expectedFallback])
+            ->and($head['preload_images'])->toBe([]);
     }
 
     // Active banner media takes precedence on homepage when hero slot is empty
@@ -239,6 +252,57 @@ test('homepage and article detail fall back to the default raster og image when 
     $bannerHead = parseRawHtmlHead((string) $this->get('/')->assertOk()->getContent());
     expect($bannerHead['meta_property']['og:image'] ?? [])
         ->toBe(['https://osis.smpbq.sch.id/storage/osis/homepage/banner-cadangan.jpg']);
+});
+
+test('public pages preload their above-the-fold image with high priority in raw html', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('osis/homepage/hero-preload.jpg', 'hero-bytes');
+    Storage::disk('public')->put('osis/news/news-preload.jpg', 'news-bytes');
+    Storage::disk('public')->put('osis/gallery/gallery-preload.jpg', 'gallery-bytes');
+    Storage::disk('public')->put('osis/members/member-preload.jpg', 'member-bytes');
+
+    $hero = HomepageMedia::factory()->hero()->create([
+        'title' => 'Hero Preload',
+        'image_path' => 'osis/homepage/hero-preload.jpg',
+    ]);
+    app(ActivateMediaSlot::class)->handle(HomepagePosition::Hero, $hero);
+
+    $division = Division::factory()->create(['name' => 'Divisi Preload']);
+    Member::factory()->withPhoto('osis/members/member-preload.jpg')->create([
+        'division_id' => $division->id,
+        'name' => 'Anggota Preload',
+    ]);
+    $article = NewsArticle::factory()->create([
+        'title' => 'Berita Preload',
+        'slug' => 'berita-preload',
+        'content' => 'Konten berita preload.',
+        'image_path' => 'osis/news/news-preload.jpg',
+        'published_date' => '2026-04-12',
+    ]);
+    GalleryItem::factory()->create([
+        'title' => 'Galeri Preload',
+        'image_path' => 'osis/gallery/gallery-preload.jpg',
+    ]);
+
+    $expectedPreloads = [
+        '/' => 'https://osis.smpbq.sch.id/storage/osis/homepage/hero-preload.jpg',
+        '/berita' => 'https://osis.smpbq.sch.id/storage/osis/news/news-preload.jpg',
+        route('news.show', $article, absolute: false) => 'https://osis.smpbq.sch.id/storage/osis/news/news-preload.jpg',
+        '/galeri' => 'https://osis.smpbq.sch.id/storage/osis/gallery/gallery-preload.jpg',
+        '/anggota' => 'https://osis.smpbq.sch.id/storage/osis/members/member-preload.jpg',
+    ];
+
+    foreach ($expectedPreloads as $path => $expectedHref) {
+        $head = parseRawHtmlHead((string) $this->get($path)->assertOk()->getContent());
+
+        expect($head['preload_images'])->toBe([[
+            'href' => $expectedHref,
+            'fetchpriority' => 'high',
+        ]]);
+    }
+
+    $divisionHead = parseRawHtmlHead((string) $this->get('/divisi')->assertOk()->getContent());
+    expect($divisionHead['preload_images'])->toBe([]);
 });
 
 test('default social preview image exists as a 1200x630 png and seo default override works safely', function () {

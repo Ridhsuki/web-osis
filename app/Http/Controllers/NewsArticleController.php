@@ -49,7 +49,11 @@ class NewsArticleController extends Controller
         $lastLinkIndex = $links->count() - 1;
 
         return Inertia::render('news/index', [
-            'seo' => $this->buildSeoMetadata->forNewsIndex($articles->currentPage(), $articles->lastPage()),
+            'seo' => $this->buildSeoMetadata->forNewsIndex(
+                $articles->currentPage(),
+                $articles->lastPage(),
+                $articles->getCollection()->first()?->image_url,
+            ),
             'articles' => $articles
                 ->getCollection()
                 ->map(fn (NewsArticle $article): array => $this->toCardPayload($article))

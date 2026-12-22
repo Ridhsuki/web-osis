@@ -112,7 +112,10 @@ export default function Home({
             >
                 <div className="mx-auto max-w-7xl px-4 pt-7 pb-0 sm:px-6 sm:pt-10 lg:px-8 lg:pt-14">
                     <div className="grid grid-cols-1 items-center gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-10">
-                        <FadeUp className="pb-4 sm:pb-8 lg:col-span-6 lg:pb-16">
+                        <FadeUp
+                            immediate
+                            className="pb-4 sm:pb-8 lg:col-span-6 lg:pb-16"
+                        >
                             <div className="mb-4 inline-flex max-w-full items-center gap-2 rounded-full border border-slate-200/70 bg-white px-3 py-1.5 text-[11px] font-semibold text-brand-hover shadow-2xs sm:mb-6 sm:px-3.5 sm:text-xs">
                                 <span className="size-2 shrink-0 rounded-full bg-brand" />
                                 <span className="truncate">
@@ -168,7 +171,7 @@ export default function Home({
 
                         <div className="flex justify-center self-end lg:col-span-6 lg:justify-end">
                             <FadeUp
-                                delay={120}
+                                immediate
                                 className="relative w-full max-w-md lg:max-w-lg"
                             >
                                 <div className="relative aspect-[4/3.8] overflow-hidden rounded-t-[1.75rem] bg-[#E8EEF5] shadow-sm sm:aspect-[4/4.2] sm:rounded-t-[2.25rem]">
@@ -179,6 +182,7 @@ export default function Home({
                                             'Pengurus OSIS SMP Baitul Quran Yogyakarta'
                                         }
                                         loading="eager"
+                                        fetchPriority="high"
                                         className="h-full w-full object-cover object-top"
                                     />
                                 </div>
