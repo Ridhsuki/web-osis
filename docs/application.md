@@ -126,8 +126,8 @@ for the Dana OSIS admin feature (Issue #39).
     Validation messages live under the `osis.finance.*` keys in `lang/id/osis.php`.
 - **Summary query**: `App\Actions\Finance\FinanceSummary::handle()` returns
   `array{income: int, expense: int, balance: int, is_negative: bool}`. Totals come from
-  one portable SQL aggregate (`SUM(CASE WHEN transaction_type = ? ... END)`) compatible
-  with MySQL 8.x, MariaDB 10.4, and SQLite, so no transaction rows are loaded into PHP.
+  one portable SQL aggregate (`SUM(CASE WHEN transaction_type = ? ... END)`) on the
+  verified database targets MySQL 8.4 and SQLite, so no transaction rows are loaded into PHP.
   An empty ledger returns zeroes for all totals, amounts stay whole Rupiah integers, and
   `balance` is `income - expense` without clamping.
 - **Presentation contract for Issue #39**: the Dana OSIS summary cards must render the

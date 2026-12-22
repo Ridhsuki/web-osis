@@ -213,7 +213,12 @@ SPA navigation without duplicating tags.
 Per [`docs/deployment.md`](deployment.md), the production target is ordinary
 shared hosting with:
 
-- PHP `>= 8.3`, Composer 2, MySQL 8.x/MariaDB, SSH `git pull` deployment.
+- PHP `>= 8.3`, Composer 2, MySQL 8.4 as the intended production database target
+  (CI-tested in the `mysql` job), SSH `git pull` deployment.
+- SQLite is used for local development and CI compatibility, not as an alternative
+  production database target.
+- Production-host database configuration and runtime verification remain
+  owner-managed and have not been performed.
 - **No Node.js on the production server.**
 - **No Docker, CI/CD deployment pipeline, Redis, or Supervisor.**
 - Local frontend builds committed to `public/build/` in separate build commits.
