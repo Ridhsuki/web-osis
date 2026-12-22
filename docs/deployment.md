@@ -76,10 +76,11 @@ DB_PASSWORD=
 ```
 
 `config/database.php` defaults to `utf8mb4` with `utf8mb4_unicode_ci`, which is
-verified on MySQL 8.4. It avoids MySQL 8-only collations such as
-`utf8mb4_0900_ai_ci`, so the unverified legacy local MariaDB 10.4 server remains
-usable, but MariaDB 10.4 is not part of the verified CI matrix. SQLite
-compatibility must keep working for local development and CI.
+verified on MySQL 8.4. Avoiding MySQL 8-only collations such as
+`utf8mb4_0900_ai_ci` is a design consideration for the legacy local MariaDB 10.4
+environment; it is not proof of verified application compatibility with MariaDB.
+MariaDB 10.4 is outside the verified CI matrix. SQLite compatibility must keep
+working for local development and CI.
 
 Create the database and a least-privilege user through the hosting panel.
 Store the credentials only in the hosting environment. Never commit them, and
