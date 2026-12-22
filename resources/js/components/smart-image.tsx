@@ -22,6 +22,8 @@ export default function SmartImage({
     className,
     onError,
     loading = 'lazy',
+    width = 1200,
+    height = 800,
     ...props
 }: SmartImageProps) {
     const [failedSource, setFailedSource] = useState<string | null>(null);
@@ -37,6 +39,8 @@ export default function SmartImage({
             {...props}
             src={resolvedSource}
             alt={alt}
+            width={width}
+            height={height}
             loading={loading}
             onError={(event) => {
                 onError?.(event);

@@ -6,25 +6,28 @@ type FadeUpProps = {
     children: ReactNode;
     delay?: number;
     className?: string;
+    immediate?: boolean;
 };
 
 /**
  * Scroll-triggered entrance animation. Motion is disabled through Tailwind's
  * `motion-reduce` variants and the observer is skipped when the user prefers
- * reduced motion, so content is immediately visible.
+ * reduced motion, so content is immediately visible. Pass `immediate` for
+ * above-the-fold content that must paint without waiting for hydration.
  */
 export default function FadeUp({
     children,
     delay = 0,
     className,
+    immediate = false,
 }: FadeUpProps) {
     const elementRef = useRef<HTMLDivElement>(null);
-    const [isVisible, setIsVisible] = useState(false);
+    const [isVisible, setIsVisible] = useState(immediate);
 
     useEffect(() => {
         const element = elementRef.current;
 
-        if (!element) {
+        if (!element || immediate) {
             return;
         }
 
@@ -52,12 +55,16 @@ export default function FadeUp({
         observer.observe(element);
 
         return () => observer.disconnect();
-    }, []);
+    }, [immediate]);
 
     return (
         <div
             ref={elementRef}
-            style={delay > 0 ? { transitionDelay: `${delay}ms` } : undefined}
+            style={
+                !immediate && delay > 0
+                    ? { transitionDelay: `${delay}ms` }
+                    : undefined
+            }
             className={cn(
                 'transition-all duration-700 ease-out motion-reduce:transition-none',
                 isVisible

@@ -44,7 +44,11 @@ class GalleryController extends Controller
         $lastLinkIndex = $links->count() - 1;
 
         return Inertia::render('gallery/index', [
-            'seo' => $this->buildSeoMetadata->forGallery($items->currentPage(), $items->lastPage()),
+            'seo' => $this->buildSeoMetadata->forGallery(
+                $items->currentPage(),
+                $items->lastPage(),
+                $items->getCollection()->first()?->image_url,
+            ),
             'items' => $items
                 ->getCollection()
                 ->map(fn (GalleryItem $item): array => [

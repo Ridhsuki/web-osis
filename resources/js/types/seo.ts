@@ -31,4 +31,5 @@ export type SeoMetadata = {
     og: SeoOpenGraph | null;
     twitter: SeoTwitterCard | null;
     breadcrumbs?: SeoBreadcrumbItem[];
+    preload_image?: string | null;
 };

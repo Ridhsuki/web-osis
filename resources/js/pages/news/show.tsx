@@ -33,7 +33,7 @@ export default function NewsShow({ article, relatedArticles }: NewsShowProps) {
                         <span>Kembali ke Daftar Berita</span>
                     </Link>
 
-                    <FadeUp>
+                    <FadeUp immediate>
                         <article>
                             <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-brand">
                                 <Calendar
@@ -59,6 +59,7 @@ export default function NewsShow({ article, relatedArticles }: NewsShowProps) {
                                     src={article.image_url}
                                     alt={article.title}
                                     loading="eager"
+                                    fetchPriority="high"
                                     className="h-full w-full object-cover"
                                 />
                             </div>

@@ -35,6 +35,9 @@
             $seoCanonical = is_array($seo) ? ($seo['canonical'] ?? null) : null;
             $seoOg = is_array($seo) && is_array($seo['og'] ?? null) ? $seo['og'] : null;
             $seoTwitter = is_array($seo) && is_array($seo['twitter'] ?? null) ? $seo['twitter'] : null;
+            $seoPreloadImage = is_array($seo) && is_string($seo['preload_image'] ?? null) && $seo['preload_image'] !== ''
+                ? $seo['preload_image']
+                : null;
 
             $seoBreadcrumbs = [];
 
@@ -83,6 +86,15 @@
                 }
             }
         @endphp
+
+        @if ($seoPreloadImage !== null)
+            <link
+                rel="preload"
+                href="{{ $seoPreloadImage }}"
+                as="image"
+                fetchpriority="high"
+            />
+        @endif
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])

@@ -64,6 +64,13 @@ Laravel's `public` disk (`storage/app/public`, served via `/storage`):
   with dimensions between 1x1 and 8192x8192 pixels. SVG files, spoofed extensions,
   and external URLs are rejected; `StoreImage` also verifies actual image headers via
   `getimagesize()` before storing.
+- **Upload optimization**: `App\Actions\Media\OptimizeImage` runs during
+  `StoreImage` when GD is available. It downscales the longest edge to 1920 px,
+  preserves aspect ratio and format, recompresses JPEG/WebP at quality 82 and PNG at
+  compression level 9, preserves PNG/WebP transparency, and normalizes JPEG EXIF
+  orientation. If GD/memory is unavailable, encoding fails, or recompression would
+  not shrink an already-small image, the original validated upload is stored
+  unchanged.
 - **Replacement and deletion**: Models using `App\Concerns\ManagesImageFiles` remove
   previous or deleted files through `App\Actions\Media\DeleteImage` inside
   `DB::afterCommit(...)`, and `StoreImage` registers `DB::afterRollBack(...)` cleanup

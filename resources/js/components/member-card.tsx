@@ -11,6 +11,7 @@ type MemberCardProps = {
     variant?: MemberCardVariant;
     headingLevel?: 'h2' | 'h3';
     className?: string;
+    priority?: boolean;
 };
 
 type MemberNameHeadingProps = {
@@ -32,7 +33,7 @@ function MemberNameHeading({
 }
 
 const genderBadgeClassNames: Record<PublicMember['gender'], string> = {
-    male: 'bg-brand-soft text-brand',
+    male: 'bg-brand-soft text-brand-hover',
     female: 'bg-slate-100 text-slate-700',
 };
 
@@ -52,6 +53,7 @@ export default function MemberCard({
     variant = 'grid',
     headingLevel = 'h3',
     className,
+    priority = false,
 }: MemberCardProps) {
     if (variant === 'compact') {
         return (
@@ -73,6 +75,8 @@ export default function MemberCard({
                     <SmartImage
                         src={member.photo_url}
                         alt={`Foto ${member.name}`}
+                        loading={priority ? 'eager' : 'lazy'}
+                        fetchPriority={priority ? 'high' : undefined}
                         className="h-14 w-14 shrink-0 rounded-2xl object-cover object-top"
                     />
                     <div className="min-w-0">
@@ -118,6 +122,8 @@ export default function MemberCard({
                 <SmartImage
                     src={member.photo_url}
                     alt={`Foto ${member.name}`}
+                    loading={priority ? 'eager' : 'lazy'}
+                    fetchPriority={priority ? 'high' : undefined}
                     className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                 />
                 <span

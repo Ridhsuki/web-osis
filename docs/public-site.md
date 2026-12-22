@@ -83,11 +83,14 @@ is no dark mode or appearance switching.
 ## Reusable primitives
 
 - `FadeUp` (`components/fade-up.tsx`): scroll-triggered entrance animation with an
-  optional delay. It skips the observer and applies static utilities when the user
-  prefers reduced motion.
-- `SmartImage` (`components/smart-image.tsx`): requires meaningful `alt` text and
-  falls back to the local `public/images/image-placeholder.svg` asset. If the
-  fallback also fails, it does not retry, so no loop is possible.
+  optional delay. Pass `immediate` for above-the-fold content so it paints without
+  waiting for hydration or `IntersectionObserver`. It skips the observer and
+  applies static utilities when the user prefers reduced motion.
+- `SmartImage` (`components/smart-image.tsx`): requires meaningful `alt` text,
+  emits fallback `width`/`height` attributes to prevent layout shift, defaults to
+  `loading="lazy"` for below-the-fold images, and falls back to the local
+  `public/images/image-placeholder.svg` asset. If the fallback also fails, it does
+  not retry, so no loop is possible.
 - `SectionHeading` (`components/section-heading.tsx`): section title, optional
   eyebrow and description, rendered as `h2` by default or `h3` for nested sections.
 - `PageHeading` (`components/page-heading.tsx`): page-level `h1` with optional
@@ -367,7 +370,8 @@ previous/next links. An empty gallery renders the Indonesian empty state
 - `image_url` resolves through `GalleryItem::image_url` (`ResolveImageUrl`), falling
   back to `/images/image-placeholder.svg` when the image file is absent or missing
   from the `public` disk.
-- Grid thumbnails render with `SmartImage` using `loading="lazy"`; the active
+- Grid thumbnails render with `SmartImage`; the first card loads eagerly with
+  `fetchpriority="high"`, remaining cards use `loading="lazy"`, and the active
   lightbox image uses `loading="eager"`.
 - `alt` is derived by normalizing `title` (`Str::squish($item->title)`), with a
   fallback to `"Foto dokumentasi kegiatan OSIS"` if the title is blank.

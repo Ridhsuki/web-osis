@@ -41,6 +41,7 @@ use Illuminate\Support\Str;
  *     og: OpenGraphPayload|null,
  *     twitter: TwitterCardPayload|null,
  *     breadcrumbs: list<SeoBreadcrumbItem>,
+ *     preload_image: string|null,
  * }
  */
 class BuildSeoMetadata
@@ -102,11 +103,12 @@ class BuildSeoMetadata
         $description = 'Profil resmi '.$this->appName().': wadah pembinaan kepemimpinan, struktur divisi, program kerja, kabar kegiatan, dan dokumentasi pelajar.';
         $canonical = $this->canonicalUrl('/');
 
-        $imageCandidate = null;
+        $heroCandidate = isset($media['hero']) && ! $media['hero']['is_placeholder']
+            ? $media['hero']['image_url']
+            : null;
+        $imageCandidate = $heroCandidate;
 
-        if (isset($media['hero']) && ! $media['hero']['is_placeholder']) {
-            $imageCandidate = $media['hero']['image_url'];
-        } elseif (isset($media['banner']) && ! $media['banner']['is_placeholder']) {
+        if ($imageCandidate === null && isset($media['banner']) && ! $media['banner']['is_placeholder']) {
             $imageCandidate = $media['banner']['image_url'];
         }
 
@@ -119,6 +121,7 @@ class BuildSeoMetadata
             ogTitle: $fullTitle,
             ogType: 'website',
             image: $this->resolveShareImageUrl($imageCandidate),
+            preloadImage: $heroCandidate,
         );
     }
 
@@ -162,7 +165,7 @@ class BuildSeoMetadata
      * @param  array{division_id: int|null, gender: string|null, q: string|null}  $filters
      * @return SeoPayload
      */
-    public function forMembers(array $filters, int $currentPage, int $lastPage): array
+    public function forMembers(array $filters, int $currentPage, int $lastPage, ?string $preloadImage = null): array
     {
         $hasFilters = ($filters['division_id'] ?? null) !== null
             || ($filters['gender'] ?? null) !== null
@@ -206,6 +209,7 @@ class BuildSeoMetadata
             ogTitle: $fullTitle,
             ogType: 'website',
             image: $this->resolveShareImageUrl(),
+            preloadImage: $preloadImage,
         );
     }
 
@@ -214,7 +218,7 @@ class BuildSeoMetadata
      *
      * @return SeoPayload
      */
-    public function forNewsIndex(int $currentPage, int $lastPage): array
+    public function forNewsIndex(int $currentPage, int $lastPage, ?string $preloadImage = null): array
     {
         $title = $currentPage > 1 ? "Berita - Halaman {$currentPage}" : 'Berita';
         $fullTitle = $this->formatFullTitle($title);
@@ -235,6 +239,7 @@ class BuildSeoMetadata
             ogTitle: $fullTitle,
             ogType: 'website',
             image: $this->resolveShareImageUrl(),
+            preloadImage: $preloadImage,
         );
     }
 
@@ -284,6 +289,7 @@ class BuildSeoMetadata
             image: $this->resolveShareImageUrl($article->image_url),
             publishedTime: $article->published_date->toDateString(),
             breadcrumbs: $breadcrumbs,
+            preloadImage: $article->image_url,
         );
     }
 
@@ -292,7 +298,7 @@ class BuildSeoMetadata
      *
      * @return SeoPayload
      */
-    public function forGallery(int $currentPage, int $lastPage): array
+    public function forGallery(int $currentPage, int $lastPage, ?string $preloadImage = null): array
     {
         $title = $currentPage > 1 ? "Galeri - Halaman {$currentPage}" : 'Galeri';
         $fullTitle = $this->formatFullTitle($title);
@@ -313,6 +319,7 @@ class BuildSeoMetadata
             ogTitle: $fullTitle,
             ogType: 'website',
             image: $this->resolveShareImageUrl(),
+            preloadImage: $preloadImage,
         );
     }
 
@@ -345,6 +352,7 @@ class BuildSeoMetadata
             'og' => null,
             'twitter' => null,
             'breadcrumbs' => [],
+            'preload_image' => null,
         ];
     }
 
@@ -367,6 +375,7 @@ class BuildSeoMetadata
             'og' => null,
             'twitter' => null,
             'breadcrumbs' => [],
+            'preload_image' => null,
         ];
     }
 
@@ -411,6 +420,7 @@ class BuildSeoMetadata
         string $image,
         ?string $publishedTime = null,
         array $breadcrumbs = [],
+        ?string $preloadImage = null,
     ): array {
         $og = [
             'title' => $ogTitle,
@@ -440,7 +450,20 @@ class BuildSeoMetadata
                 'image' => $image,
             ],
             'breadcrumbs' => $breadcrumbs,
+            'preload_image' => $this->resolvePreloadImageUrl($preloadImage),
         ];
+    }
+
+    /**
+     * Resolve a real above-the-fold image candidate for a priority preload hint.
+     */
+    private function resolvePreloadImageUrl(?string $candidate): ?string
+    {
+        if (! is_string($candidate) || trim($candidate) === '' || $this->isPlaceholderImage($candidate)) {
+            return null;
+        }
+
+        return $this->resolveShareImageUrl($candidate);
     }
 
     /**

@@ -14,7 +14,10 @@ class StoreImage
 {
     private const int MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
-    public function __construct(private readonly DeleteImage $deleteImage) {}
+    public function __construct(
+        private readonly DeleteImage $deleteImage,
+        private readonly OptimizeImage $optimizeImage,
+    ) {}
 
     /**
      * Store a validated raster image on the public disk under osis/{entity}/{uuid}.{ext}.
@@ -31,10 +34,21 @@ class StoreImage
 
         $extension = $this->detectExtension($file);
         $filename = Str::uuid()->toString().'.'.$extension;
-        $storedPath = Storage::disk('public')->putFileAs($directory->directory(), $file, $filename);
+        $storedPath = $directory->directory().'/'.$filename;
+        $optimizedContents = $this->optimizeImage->handle($file, $extension);
 
-        if (! is_string($storedPath) || $storedPath === '') {
-            throw new RuntimeException('Unable to store uploaded image on the public disk.');
+        if ($optimizedContents !== null) {
+            if (! Storage::disk('public')->put($storedPath, $optimizedContents)) {
+                throw new RuntimeException('Unable to store uploaded image on the public disk.');
+            }
+        } else {
+            $stored = Storage::disk('public')->putFileAs($directory->directory(), $file, $filename);
+
+            if (! is_string($stored) || $stored === '') {
+                throw new RuntimeException('Unable to store uploaded image on the public disk.');
+            }
+
+            $storedPath = $stored;
         }
 
         if (app()->bound('db.transactions')) {

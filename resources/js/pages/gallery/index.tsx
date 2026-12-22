@@ -157,9 +157,9 @@ export default function GalleryIndex({ items, pagination }: GalleryIndexProps) {
 
             <div className="bg-white py-8 sm:py-16">
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <FadeUp>
+                    <FadeUp immediate>
                         <div className="mb-8 max-w-2xl sm:mb-12">
-                            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-1 text-xs font-semibold text-brand">
+                            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-1 text-xs font-semibold text-brand-hover">
                                 <ImageIcon
                                     aria-hidden="true"
                                     className="size-3.5"
@@ -208,6 +208,7 @@ export default function GalleryIndex({ items, pagination }: GalleryIndexProps) {
                                 {items.map((item, index) => (
                                     <FadeUp
                                         key={item.id}
+                                        immediate={index === 0}
                                         delay={(index % 3) * 75}
                                         className="h-full"
                                     >
@@ -229,7 +230,16 @@ export default function GalleryIndex({ items, pagination }: GalleryIndexProps) {
                                                 <SmartImage
                                                     src={item.image_url}
                                                     alt={item.alt}
-                                                    loading="lazy"
+                                                    loading={
+                                                        index === 0
+                                                            ? 'eager'
+                                                            : 'lazy'
+                                                    }
+                                                    fetchPriority={
+                                                        index === 0
+                                                            ? 'high'
+                                                            : undefined
+                                                    }
                                                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                                                 />
                                                 <div

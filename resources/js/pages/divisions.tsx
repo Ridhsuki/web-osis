@@ -143,7 +143,7 @@ export default function Divisions({ divisions, pagination }: DivisionsProps) {
 
             <div className="bg-white py-8 sm:py-16">
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <FadeUp>
+                    <FadeUp immediate>
                         <PageHeading
                             eyebrow="Struktur & Tata Kelola"
                             eyebrowIcon={
@@ -185,6 +185,7 @@ export default function Divisions({ divisions, pagination }: DivisionsProps) {
                                     return (
                                         <FadeUp
                                             key={division.id}
+                                            immediate={divisionIndex === 0}
                                             delay={divisionIndex * 80}
                                         >
                                             <section

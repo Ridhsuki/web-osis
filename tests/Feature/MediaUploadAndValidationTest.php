@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Media\DeleteImage;
+use App\Actions\Media\OptimizeImage;
 use App\Actions\Media\ResolveImageUrl;
 use App\Actions\Media\StoreImage;
 use App\Enums\Gender;
@@ -126,6 +127,148 @@ it('supports optional image uploads when null and enforces custom dimension cons
 
     expect($tooSmallValidator->fails())->toBeTrue()
         ->and($tooSmallValidator->errors()->has('photo'))->toBeTrue();
+});
+
+it('resizes oversized uploads and compresses large images while preserving format and aspect ratio', function () {
+    Storage::fake('public');
+
+    $large = imagecreatetruecolor(2400, 1200);
+    ob_start();
+    imagejpeg($large, null, 100);
+    $largeBytes = (string) ob_get_clean();
+    imagedestroy($large);
+
+    $largePath = app(StoreImage::class)->handle(
+        UploadedFile::fake()->createWithContent('large.jpg', $largeBytes),
+        MediaDirectory::Homepage,
+    );
+
+    $storedLargePath = Storage::disk('public')->path($largePath);
+    $largeInfo = getimagesize($storedLargePath);
+
+    expect($largeInfo)->not->toBeFalse()
+        ->and($largeInfo[0])->toBe(1920)
+        ->and($largeInfo[1])->toBe(960)
+        ->and($largeInfo['mime'])->toBe('image/jpeg')
+        ->and(Storage::disk('public')->get($largePath))->not->toBe($largeBytes);
+
+    mt_srand(52);
+    $noisy = imagecreatetruecolor(640, 480);
+
+    for ($y = 0; $y < 480; $y += 2) {
+        for ($x = 0; $x < 640; $x += 2) {
+            $color = imagecolorallocate(
+                $noisy,
+                mt_rand(0, 255),
+                mt_rand(0, 255),
+                mt_rand(0, 255),
+            );
+            imagefilledrectangle($noisy, $x, $y, $x + 1, $y + 1, $color);
+        }
+    }
+
+    ob_start();
+    imagejpeg($noisy, null, 100);
+    $noisyBytes = (string) ob_get_clean();
+    imagedestroy($noisy);
+
+    $noisyPath = app(StoreImage::class)->handle(
+        UploadedFile::fake()->createWithContent('noisy.jpg', $noisyBytes),
+        MediaDirectory::News,
+    );
+
+    $storedNoisyBytes = Storage::disk('public')->get($noisyPath);
+
+    expect($storedNoisyBytes)->toBeString()
+        ->and(strlen((string) $storedNoisyBytes))->toBeLessThan(strlen($noisyBytes))
+        ->and(getimagesize(Storage::disk('public')->path($noisyPath))[0])->toBe(640);
+});
+
+it('preserves small image dimensions and png transparency during storage', function () {
+    Storage::fake('public');
+
+    $png = imagecreatetruecolor(64, 64);
+    imagealphablending($png, false);
+    imagesavealpha($png, true);
+    $transparent = imagecolorallocatealpha($png, 0, 0, 0, 127);
+    imagefill($png, 0, 0, $transparent);
+    $red = imagecolorallocatealpha($png, 255, 0, 0, 0);
+    imagefilledrectangle($png, 16, 16, 47, 47, $red);
+
+    ob_start();
+    imagepng($png, null, 0);
+    $pngBytes = (string) ob_get_clean();
+    imagedestroy($png);
+
+    $storedPath = app(StoreImage::class)->handle(
+        UploadedFile::fake()->createWithContent('transparent.png', $pngBytes),
+        MediaDirectory::Gallery,
+    );
+    $absolutePath = Storage::disk('public')->path($storedPath);
+    $storedInfo = getimagesize($absolutePath);
+
+    expect($storedInfo)->not->toBeFalse()
+        ->and($storedInfo[0])->toBe(64)
+        ->and($storedInfo[1])->toBe(64)
+        ->and($storedInfo['mime'])->toBe('image/png');
+
+    $storedImage = imagecreatefrompng($absolutePath);
+    $corner = imagecolorsforindex($storedImage, imagecolorat($storedImage, 0, 0));
+    $center = imagecolorsforindex($storedImage, imagecolorat($storedImage, 32, 32));
+    imagedestroy($storedImage);
+
+    expect($corner['alpha'])->toBe(127)
+        ->and($center['alpha'])->toBe(0)
+        ->and($center['red'])->toBe(255);
+});
+
+it('stores the original upload when image optimization is unavailable', function () {
+    Storage::fake('public');
+
+    $this->mock(OptimizeImage::class)
+        ->shouldReceive('handle')
+        ->once()
+        ->andReturnNull();
+
+    $file = UploadedFile::fake()->image('fallback.jpg', 320, 240);
+    $originalBytes = (string) file_get_contents($file->getRealPath());
+    $storedPath = app(StoreImage::class)->handle(
+        $file,
+        MediaDirectory::Gallery,
+    );
+    $absolutePath = Storage::disk('public')->path($storedPath);
+    $storedInfo = getimagesize($absolutePath);
+
+    expect(Storage::disk('public')->get($storedPath))->toBe($originalBytes)
+        ->and($storedInfo)->not->toBeFalse()
+        ->and($storedInfo[0])->toBe(320)
+        ->and($storedInfo[1])->toBe(240)
+        ->and($storedInfo['mime'])->toBe('image/jpeg');
+});
+
+it('resizes webp uploads while preserving their format', function () {
+    if (! function_exists('imagewebp') || ! function_exists('imagecreatefromwebp')) {
+        $this->markTestSkipped('GD WebP support is unavailable in this environment.');
+    }
+
+    Storage::fake('public');
+
+    $webp = imagecreatetruecolor(2400, 1200);
+    ob_start();
+    imagewebp($webp, null, 90);
+    $webpBytes = (string) ob_get_clean();
+    imagedestroy($webp);
+
+    $storedPath = app(StoreImage::class)->handle(
+        UploadedFile::fake()->createWithContent('large.webp', $webpBytes),
+        MediaDirectory::Gallery,
+    );
+    $storedInfo = getimagesize(Storage::disk('public')->path($storedPath));
+
+    expect($storedInfo)->not->toBeFalse()
+        ->and($storedInfo[0])->toBe(1920)
+        ->and($storedInfo[1])->toBe(960)
+        ->and($storedInfo['mime'])->toBe('image/webp');
 });
 
 it('rejects invalid or oversized uploads directly in StoreImage', function () {
