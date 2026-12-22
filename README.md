@@ -53,17 +53,17 @@ confirmed production environment.
 
 ## Technology stack
 
-| Area            | Technology                                                                 |
-| --------------- | -------------------------------------------------------------------------- |
-| Backend         | PHP 8.3+ (CI and local development use PHP 8.4), Laravel 13.46             |
-| Frontend        | Inertia.js 3 (`inertia-laravel` 3.8, `@inertiajs/react` 3), React 19        |
-| Language        | TypeScript 5.9                                                             |
-| Styling         | Tailwind CSS 4.3 with Radix UI primitives                                  |
-| Build tooling   | Vite Plus 1.8 (Vite 8 core), npm                                           |
-| Authentication  | Laravel Fortify 1.45 (session auth, optional TOTP 2FA)                     |
-| Routing helpers | Laravel Wayfinder 0.1                                                      |
-| Database        | MySQL 8.4 (production target and CI), SQLite (local development and CI)    |
-| Testing and QA  | Pest 5, Vitest via `vp test`, PHPStan/Larastan 3, Laravel Pint             |
+| Area            | Technology                                                              |
+| --------------- | ----------------------------------------------------------------------- |
+| Backend         | PHP 8.3+ (CI and local development use PHP 8.4), Laravel 13.46          |
+| Frontend        | Inertia.js 3 (`inertia-laravel` 3.8, `@inertiajs/react` 3), React 19    |
+| Language        | TypeScript 5.9                                                          |
+| Styling         | Tailwind CSS 4.3 with Radix UI primitives                               |
+| Build tooling   | Vite Plus 1.8 (Vite 8 core), npm                                        |
+| Authentication  | Laravel Fortify 1.45 (session auth, optional TOTP 2FA)                  |
+| Routing helpers | Laravel Wayfinder 0.1                                                   |
+| Database        | MySQL 8.4 (production target and CI), SQLite (local development and CI) |
+| Testing and QA  | Pest 5, Vitest via `vp test`, PHPStan/Larastan 3, Laravel Pint          |
 
 ## Requirements
 
@@ -124,7 +124,7 @@ confirmed production environment.
     ```
 
 6. Optional: provision an administrator account by setting `SEED_USERS` in `.env`
-    as a JSON array, then run:
+   as a JSON array, then run:
 
     ```bash
     php artisan db:seed
@@ -191,11 +191,11 @@ composer types:check # Run PHPStan
 
 ## Database compatibility
 
-| Database      | Project usage                                                    |
-| ------------- | ---------------------------------------------------------------- |
-| MySQL 8.4     | Intended production target and CI-tested                         |
-| SQLite        | Local development and CI compatibility                           |
-| MariaDB 10.4  | Unverified legacy local-development reference                    |
+| Database     | Project usage                                 |
+| ------------ | --------------------------------------------- |
+| MySQL 8.4    | Intended production target and CI-tested      |
+| SQLite       | Local development and CI compatibility        |
+| MariaDB 10.4 | Unverified legacy local-development reference |
 
 MariaDB 10.4 is not part of the verified CI matrix and is not a production support
 commitment. Production database runtime verification has not been performed and
