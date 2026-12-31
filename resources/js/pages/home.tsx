@@ -547,7 +547,7 @@ export default function Home({
                                                 </p>
 
                                                 <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-2 sm:border-0 sm:pt-0">
-                                                    <div className="flex items-center gap-2 text-[11px] text-slate-600 sm:text-xs">
+                                                    <div className="flex min-w-0 items-center gap-2 text-[11px] text-slate-600 sm:text-xs">
                                                         <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
                                                             <Newspaper
                                                                 aria-hidden="true"
